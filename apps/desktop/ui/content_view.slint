@@ -1,0 +1,20 @@
+import { Tokens, Ground } from "@origiri/tokens.slint";
+import { CollectionsView } from "@collections/collections_view.slint";
+import { ExplorerView } from "@explorer/explorer_view.slint";
+import { InspectorView } from "@inspector/inspector_view.slint";
+import { PreviewView } from "@preview/preview_view.slint";
+import { PropertiesView } from "@properties/properties_view.slint";
+import { SettingsView } from "@settings/settings_view.slint";
+
+export component ContentView inherits Rectangle {
+    in property <string> view-type;
+    in property <int> pane-id: 0;
+    in property <color> ground: Tokens.surface;
+
+    if root.view-type == "properties": PropertiesView { }
+    if root.view-type == "settings": SettingsView { }
+    if root.view-type == "collections": CollectionsView { }
+    if root.view-type == "explorer": ExplorerView { }
+    if root.view-type == "inspector": InspectorView { }
+    if root.view-type == "preview": PreviewView { }
+}

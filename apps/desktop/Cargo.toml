@@ -10,20 +10,36 @@ name = "mumeum"
 path = "src/main.rs"
 
 [dependencies]
+mumeum-collections = { workspace = true }
 mumeum-explorer = { workspace = true }
 mumeum-fs = { workspace = true }
+mumeum-index = { workspace = true }
+mumeum-inspector = { workspace = true }
 mumeum-preview = { workspace = true }
 mumeum-properties = { workspace = true }
 mumeum-selection = { workspace = true }
+mumeum-settings = { workspace = true }
 
 #= Origiri
+origiri = { workspace = true }
 origiri-appearance = { workspace = true }
 origiri-config = { workspace = true }
+origiri-icons = { workspace = true }
+origiri-panes = { workspace = true }
+origiri-settings = { workspace = true }
+origiri-shortcuts = { workspace = true }
 origiri-theme = { workspace = true }
+origiri-windows = { workspace = true }
+origiri-workspace = { workspace = true }
 
 #= Crates.io
 image = { workspace = true }
+mimalloc = { workspace = true }
+notify = { workspace = true }
+rayon = { workspace = true }
 rfd = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
 slint = { workspace = true }
 i-slint-backend-winit = { workspace = true }
 

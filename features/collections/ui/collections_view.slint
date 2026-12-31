@@ -1,0 +1,271 @@
+import { Tokens, Ground } from "@origiri/tokens.slint";
+import { Icon, TablerIcons } from "@origiri-icons/icons.slint";
+import {
+    ActionIconButton,
+    AdaptiveTextField,
+    CollectionItem,
+    GridView,
+    JustifiedRow,
+    JustifiedView,
+    MasonryPlacement,
+    MasonryView,
+    LabeledCheckBox,
+    OptionToggleButton,
+    OptionToggleGroup,
+    StarRating,
+    ToolBar,
+    ToolBarSeparator,
+    ValueSlider,
+} from "@origiri/widgets.slint";
+
+export global CollectionsState {
+    in-out property <bool> has-vault: false;
+    in-out property <string> mode: "justified"; // "grid" | "justified" | "masonry"
+    in-out property <bool> show-labels: false;
+    in-out property <bool> filter-enabled: false;
+    in-out property <string> query: "";
+    in-out property <int> min-rating: 0;
+    in-out property <bool> uncategorized-only: false;
+    in-out property <string> filter-color-hex: "";
+    in-out property <color> filter-color: #000000;
+    in-out property <[CollectionItem]> cells: [];
+    in-out property <[JustifiedRow]> justified-rows: [];
+    in-out property <[MasonryPlacement]> masonry-placements: [];
+    in-out property <length> masonry-total-height: 0px;
+    in-out property <string> count-text: "";
+    in-out property <float> tile-size: Tokens.media-tile-default / 1px;
+    in-out property <bool> loading: false;
+
+    callback set-mode(string);
+    callback set-show-labels(bool);
+    callback toggle-filter-enabled(bool);
+    callback relayout-justified(float, float);
+    callback relayout-masonry(float, float);
+    callback masonry-viewport-changed(float, float);
+    callback query-changed(string);
+    callback set-min-rating(int);
+    callback toggle-uncategorized();
+    callback clear-color-filter();
+    callback refresh();
+    callback visible-range(int, int);
+
+    callback press(int);
+    callback click(int, bool, bool);
+    callback open(int);
+    callback background-click();
+    callback marquee-started();
+    callback marquee-grid(float, float, float, float, int, float, float, bool);
+}
+
+export component CollectionsView inherits Rectangle {
+    VerticalLayout {
+        spacing: 0px;
+
+        // Top Filter Bar
+        ToolBar {
+            AdaptiveTextField {
+                icon: TablerIcons.search;
+                placeholder-text: "Search tags, notes, files...";
+                horizontal-stretch: 1;
+                max-width: 240px;
+                text <=> CollectionsState.query;
+                edited(t) => { CollectionsState.query-changed(t); }
+            }
+
+            ToolBarSeparator { }
+
+            OptionToggleButton {
+                ground: Ground.background;
+                text: "Filter";
+                icon: TablerIcons.filter;
+                icon-only: true;
+                checked: CollectionsState.filter-enabled;
+                popover-width: Tokens.popover-width;
+                toggled(on) => { CollectionsState.toggle-filter-enabled(on); }
+
+                VerticalLayout {
+                    spacing: Tokens.spacing-small;
+
+                    LabeledCheckBox {
+                        ground: Ground.raised;
+                        text: "Uncategorized only";
+                        checked: CollectionsState.uncategorized-only;
+                        toggled(v) => { CollectionsState.toggle-uncategorized(); }
+                    }
+
+                    HorizontalLayout {
+                        spacing: Tokens.spacing-small;
+
+                        Text {
+                            text: "Min rating";
+                            color: Tokens.on(Ground.raised).text-secondary;
+                            font-size: Tokens.font-size-small;
+                            vertical-alignment: center;
+                        }
+
+                        Rectangle { horizontal-stretch: 1; }
+
+                        StarRating {
+                            ground: Ground.raised;
+                            value: CollectionsState.min-rating;
+                            rated(v) => { CollectionsState.set-min-rating(round(v)); }
+                        }
+                    }
+
+                    if CollectionsState.filter-color-hex != "": HorizontalLayout {
+                        spacing: Tokens.spacing-small;
+
+                        Text {
+                            text: "Color";
+                            color: Tokens.on(Ground.raised).text-secondary;
+                            font-size: Tokens.font-size-small;
+                            vertical-alignment: center;
+                        }
+
+                        Rectangle { horizontal-stretch: 1; }
+
+                        Rectangle {
+                            width: 14px;
+                            height: 14px;
+                            y: (parent.height - self.height) / 2;
+                            border-radius: 3px;
+                            background: CollectionsState.filter-color;
+                        }
+
+                        Text {
+                            text: CollectionsState.filter-color-hex;
+                            color: Tokens.text-primary;
+                            font-size: Tokens.font-size-small;
+                            vertical-alignment: center;
+                        }
+
+                        ActionIconButton {
+                            ground: Ground.raised;
+                            size: 20px;
+                            icon-size: 12px;
+                            icon: TablerIcons.x;
+                            text: "Clear color filter";
+                            clicked => { CollectionsState.clear-color-filter(); }
+                        }
+                    }
+                }
+            }
+
+            Rectangle { horizontal-stretch: 1; }
+
+            Text {
+                height: 100%;
+                text: CollectionsState.loading ? "Indexing..." : CollectionsState.count-text;
+                color: Tokens.on(Ground.surface).text-secondary;
+                font-size: Tokens.font-size-small;
+                vertical-alignment: center;
+            }
+
+            ActionIconButton {
+                ground: Ground.background;
+                icon: TablerIcons.refresh;
+                text: "Refresh";
+                clicked => { CollectionsState.refresh(); }
+            }
+
+            ToolBarSeparator { }
+
+            OptionToggleGroup {
+                ground: Ground.background;
+                icon-only: true;
+                items: [
+                    { id: "grid", label: "Grid", icon: TablerIcons.layout-grid, has-icon: true },
+                    { id: "justified", label: "Justified", icon: TablerIcons.layout-rows, has-icon: true },
+                    { id: "masonry", label: "Masonry", icon: TablerIcons.layout-board, has-icon: true },
+                ];
+                selected-id: CollectionsState.mode;
+                selected(id) => { CollectionsState.set-mode(id); }
+                options-label: "View options";
+                popover-width: Tokens.popover-width;
+
+                VerticalLayout {
+                    spacing: Tokens.spacing-small;
+
+                    Text {
+                        text: CollectionsState.mode == "justified" ? "Row height"
+                            : (CollectionsState.mode == "masonry" ? "Column width" : "Tile size");
+                        color: Tokens.on(Ground.raised).text-secondary;
+                        font-size: Tokens.font-size-small;
+                    }
+
+                    ValueSlider {
+                        minimum: Tokens.tile-size-min / 1px;
+                        maximum: Tokens.tile-size-max / 1px;
+                        step: Tokens.spacing-small / 1px;
+                        decimals: 0;
+                        value <=> CollectionsState.tile-size;
+                    }
+
+                    LabeledCheckBox {
+                        ground: Ground.raised;
+                        text: "Show labels";
+                        checked: CollectionsState.show-labels;
+                        toggled(v) => { CollectionsState.set-show-labels(v); }
+                    }
+                }
+            }
+        }
+
+        if !CollectionsState.has-vault: Text {
+            vertical-stretch: 1;
+            text: "Open a Vault to browse and filter your media collections.";
+            color: Tokens.on(Ground.surface).text-secondary;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+
+        if CollectionsState.has-vault && CollectionsState.mode == "grid": grid := GridView {
+            vertical-stretch: 1;
+            items: CollectionsState.cells;
+            item-size: CollectionsState.tile-size * 1px;
+            show-labels: CollectionsState.show-labels;
+            selection-mode: "external";
+            marquee: true;
+            visible-range(first, last) => { CollectionsState.visible-range(first, last); }
+            item-activated(i) => { CollectionsState.open(i); }
+            item-pressed(i) => { CollectionsState.press(i); }
+            item-clicked(i, m) => { CollectionsState.click(i, m.control, m.shift); }
+            background-clicked(m) => { CollectionsState.background-click(); }
+            marquee-started => { CollectionsState.marquee-started(); }
+            marquee-changed(x, y, w, h, m) => {
+                CollectionsState.marquee-grid(x / 1px, y / 1px, w / 1px, h / 1px, self.columns, self.cell-w / 1px, self.cell-h / 1px, m.control || m.shift);
+            }
+        }
+
+        if CollectionsState.has-vault && CollectionsState.mode == "justified": JustifiedView {
+            vertical-stretch: 1;
+            items: CollectionsState.cells;
+            rows: CollectionsState.justified-rows;
+            item-size: CollectionsState.tile-size * 1px;
+            show-labels: CollectionsState.show-labels;
+            selection-mode: "external";
+            layout-requested(w, h) => { CollectionsState.relayout-justified(w / 1px, h / 1px); }
+            visible-range(first, last) => { CollectionsState.visible-range(first, last); }
+            item-activated(i) => { CollectionsState.open(i); }
+            item-pressed(i) => { CollectionsState.press(i); }
+            item-clicked(i, m) => { CollectionsState.click(i, m.control, m.shift); }
+            background-clicked(m) => { CollectionsState.background-click(); }
+        }
+
+        if CollectionsState.has-vault && CollectionsState.mode == "masonry": MasonryView {
+            vertical-stretch: 1;
+            items: CollectionsState.cells;
+            placements: CollectionsState.masonry-placements;
+            total-height: CollectionsState.masonry-total-height;
+            item-size: CollectionsState.tile-size * 1px;
+            show-labels: CollectionsState.show-labels;
+            selection-mode: "external";
+            layout-requested(w, h) => { CollectionsState.relayout-masonry(w / 1px, h / 1px); }
+            viewport-changed(top, h) => { CollectionsState.masonry-viewport-changed(top / 1px, h / 1px); }
+            item-activated(i) => { CollectionsState.open(i); }
+            item-pressed(i) => { CollectionsState.press(i); }
+            item-clicked(i, m) => { CollectionsState.click(i, m.control, m.shift); }
+            background-clicked(m) => { CollectionsState.background-click(); }
+        }
+    }
+}

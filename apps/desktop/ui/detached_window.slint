@@ -1,0 +1,30 @@
+import { Palette } from "std-widgets.slint";
+import { Tokens } from "@origiri/tokens.slint";
+import { ContentView } from "content_view.slint";
+
+export component DetachedWindow inherits Window {
+    preferred-width: 640px;
+    preferred-height: 480px;
+    background: Tokens.window-background;
+    title: root.content-title;
+
+    in property <bool> dark-theme: true;
+    init => {
+        Palette.color-scheme = root.dark-theme ? ColorScheme.dark : ColorScheme.light;
+    }
+    changed dark-theme => {
+        Palette.color-scheme = root.dark-theme ? ColorScheme.dark : ColorScheme.light;
+    }
+    in property <string> ui-font-family: "";
+    in property <float> ui-font-size: 0;
+    default-font-family: root.ui-font-family;
+    default-font-size: root.ui-font-size > 0 ? root.ui-font-size * 1pt : Tokens.font-size-normal;
+
+    in property <string> view-type;
+    in property <string> content-title;
+
+    ContentView {
+        ground: Tokens.layer;
+        view-type: root.view-type;
+    }
+}

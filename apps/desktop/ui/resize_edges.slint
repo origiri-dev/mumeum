@@ -1,0 +1,103 @@
+component Grip inherits TouchArea {
+    in property <string> direction;
+    callback resize(string);
+
+    pointer-event(event) => {
+        if event.kind == PointerEventKind.down && event.button == PointerEventButton.left {
+            root.resize(root.direction);
+        }
+    }
+}
+
+// Invisible grips along a frameless window's edges and corners. A press on
+// one reports its direction ("n", "s", "e", "w", "nw", "ne", "sw", "se");
+// the app starts the OS resize drag.
+export component ResizeEdges inherits Rectangle {
+    in property <bool> enabled: true;
+    callback resize(string);
+
+    property <length> edge: 5px;
+    property <length> corner: 10px;
+
+    if root.enabled: Rectangle {
+        Grip {
+            direction: "n";
+            x: root.corner;
+            y: 0px;
+            width: parent.width - root.corner * 2;
+            height: root.edge;
+            mouse-cursor: MouseCursor.ns-resize;
+            resize(d) => { root.resize(d); }
+        }
+
+        Grip {
+            direction: "s";
+            x: root.corner;
+            y: parent.height - self.height;
+            width: parent.width - root.corner * 2;
+            height: root.edge;
+            mouse-cursor: MouseCursor.ns-resize;
+            resize(d) => { root.resize(d); }
+        }
+
+        Grip {
+            direction: "w";
+            x: 0px;
+            y: root.corner;
+            width: root.edge;
+            height: parent.height - root.corner * 2;
+            mouse-cursor: MouseCursor.ew-resize;
+            resize(d) => { root.resize(d); }
+        }
+
+        Grip {
+            direction: "e";
+            x: parent.width - self.width;
+            y: root.corner;
+            width: root.edge;
+            height: parent.height - root.corner * 2;
+            mouse-cursor: MouseCursor.ew-resize;
+            resize(d) => { root.resize(d); }
+        }
+
+        Grip {
+            direction: "nw";
+            x: 0px;
+            y: 0px;
+            width: root.corner;
+            height: root.corner;
+            mouse-cursor: MouseCursor.nwse-resize;
+            resize(d) => { root.resize(d); }
+        }
+
+        Grip {
+            direction: "ne";
+            x: parent.width - self.width;
+            y: 0px;
+            width: root.corner;
+            height: root.corner;
+            mouse-cursor: MouseCursor.nesw-resize;
+            resize(d) => { root.resize(d); }
+        }
+
+        Grip {
+            direction: "sw";
+            x: 0px;
+            y: parent.height - self.height;
+            width: root.corner;
+            height: root.corner;
+            mouse-cursor: MouseCursor.nesw-resize;
+            resize(d) => { root.resize(d); }
+        }
+
+        Grip {
+            direction: "se";
+            x: parent.width - self.width;
+            y: parent.height - self.height;
+            width: root.corner;
+            height: root.corner;
+            mouse-cursor: MouseCursor.nwse-resize;
+            resize(d) => { root.resize(d); }
+        }
+    }
+}

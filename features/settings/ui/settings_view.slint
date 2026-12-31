@@ -1,0 +1,548 @@
+import { Tokens, Ground } from "@origiri/tokens.slint";
+import { TablerIcons } from "@origiri-icons/icons.slint";
+import {
+    ActionButton,
+    DropdownButton,
+    IoErrorBanner,
+    NumberInput,
+    TextField,
+    ToggleSwitch,
+    ValueSlider,
+} from "@origiri/widgets.slint";
+import {
+    AccentPicker,
+    LookSettings,
+    SettingBlock,
+    SettingRow,
+    SettingsFrame,
+    SettingsPage,
+    SettingsPages,
+    ThemeOption,
+} from "@origiri-settings/settings.slint";
+import { LayoutSettings } from "@origiri-settings/layout.slint";
+import {
+    ShortcutActionItem,
+    ShortcutBindingItem,
+    ShortcutCategoryGroup,
+    ShortcutCategoryOption,
+    ShortcutConflictInfo,
+    ShortcutKeyGroupItem,
+    ShortcutsView,
+} from "@origiri-shortcuts/shortcuts_view.slint";
+import { KeyboardKey } from "@origiri-keyboard/keyboard_view.slint";
+
+export {
+    ShortcutActionItem,
+    ShortcutBindingItem,
+    ShortcutCategoryGroup,
+    ShortcutCategoryOption,
+    ShortcutConflictInfo,
+    ShortcutKeyGroupItem,
+    KeyboardKey,
+    ThemeOption,
+}
+
+export global ShortcutsState {
+    in-out property <[ShortcutActionItem]> action-items: [];
+    in-out property <[ShortcutCategoryGroup]> category-groups: [];
+    in-out property <[ShortcutKeyGroupItem]> key-groups: [];
+    in-out property <[ShortcutCategoryOption]> category-options: [];
+    in-out property <[KeyboardKey]> keyboard-keys: [];
+    in-out property <ShortcutConflictInfo> pending-conflict;
+    in-out property <string> capturing-action-id: "";
+    in-out property <string> capturing-action-label: "";
+    in-out property <int> editing-binding-index: -1;
+    in-out property <string> search-text: "";
+    in-out property <string> selected-action-id: "";
+    in-out property <ShortcutActionItem> selected-action;
+
+    callback search-text-changed(string);
+    callback toggle-category-section(string);
+    callback select-action(string);
+    callback start-capture(string);
+    callback cancel-capture();
+    callback key-captured(string, int, string, bool, bool, bool, bool, string);
+    callback remove-binding(string, int);
+    callback reset-action(string);
+    callback reset-all();
+}
+
+// One parameter of the chosen background effect (built by the app from the effects table).
+export struct EffectParamView {
+    key: string,
+    label: string,
+    min: float,
+    max: float,
+    step: float,
+    value: float,
+}
+
+export struct VaultRow {
+    path: string,
+    name: string,
+    exists: bool,
+    current: bool,
+}
+
+export struct Choice {
+    id: string,
+    label: string,
+}
+
+// The form's values and edits, pushed in and out by `apps/desktop`.
+export global SettingsState {
+    in-out property <int> category: 0;
+    in-out property <bool> has-root: false;
+    in-out property <string> vault-path: "";
+    in-out property <[VaultRow]> recent-vaults: [];
+    in-out property <string> error: "";
+
+    in-out property <[ThemeOption]> light-themes: [];
+    in-out property <[ThemeOption]> dark-themes: [];
+    in-out property <bool> system-has-colors: true;
+    in-out property <string> look-mode: "system";
+    in-out property <bool> look-system-colors: true;
+    in-out property <string> look-light: "";
+    in-out property <string> look-dark: "";
+    in-out property <string> accent-source: "system";
+    in-out property <color> accent-color: #d43838;
+    in-out property <[color]> accent-swatches: [];
+    in-out property <string> corner-radius: "small";
+    in-out property <string> border-width: "default";
+    in-out property <float> ui-scale: 1.0;
+    in-out property <bool> animations-enabled: true;
+    in-out property <string> animation-speed: "normal";
+    in-out property <bool> explorer-alternating-rows: true;
+    in-out property <bool> use-system-titlebar: false;
+    // The UI font: family ("" = the system's) and size in points (0 = the default).
+    in-out property <string> ui-font-family: "";
+    in-out property <float> ui-font-size: 0;
+    // The background picture, how opaque the panes are over it, and its effect.
+    in-out property <string> background-path: "";
+    in-out property <float> pane-opacity: 0.85;
+    in-out property <[string]> effect-labels: [];
+    in-out property <string> effect-label: "";
+    in-out property <[EffectParamView]> effect-params: [];
+    in-out property <[string]> duotone-labels: [];
+    in-out property <string> duotone-label: "";
+    in-out property <bool> effect-is-duotone: false;
+    in-out property <string> effect-status: "";
+    in-out property <bool> generating: false;
+
+    callback set-bool(string, bool);
+    callback set-text(string, string);
+    callback set-number(string, float);
+    callback apply-theme-choice();
+    callback pick-background();
+    callback clear-background();
+    callback set-effect-label(string);
+    callback set-duotone-label(string);
+    callback set-effect-param(string, float);
+    callback generate-effect();
+    callback pick-vault();
+    callback open-vault(string);
+    callback forget-vault(string);
+    callback dismiss-error();
+}
+
+// A row of mutually exclusive choices.
+component Segmented inherits HorizontalLayout {
+    in property <[Choice]> choices;
+    in property <string> current;
+    callback picked(string);
+    spacing: 2px;
+    alignment: start;
+    height: 26px;
+
+    for c in root.choices: Rectangle {
+        width: max(64px, label.preferred-width + 16px);
+        border-radius: Tokens.corner-radius;
+        background: c.id == root.current ? Tokens.on(Ground.surface).selected : (touch.has-hover ? Tokens.on(Ground.surface).hover : Tokens.surface);
+
+        touch := TouchArea {
+            clicked => { root.picked(c.id); }
+        }
+
+        label := Text {
+            text: c.label;
+            color: Tokens.text-primary;
+            font-size: Tokens.font-size-small;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}
+
+export component SettingsView inherits Rectangle {
+    frame := SettingsFrame {
+        width: 100%;
+        height: 100%;
+        current: "general";
+        view: "shortcuts";
+        sections: [
+            { id: "general", title: "一般", icon: TablerIcons.settings, has-icon: true },
+            { id: "appearance", title: "外観", icon: TablerIcons.palette, has-icon: true },
+            { id: "layout", title: "レイアウト", icon: TablerIcons.layout-grid, has-icon: true },
+            { id: "shortcuts", title: "ショートカット", icon: TablerIcons.keyboard, has-icon: true },
+            { id: "background", title: "背景", icon: TablerIcons.photo, has-icon: true },
+            { id: "vault", title: "Vault", icon: TablerIcons.folder, has-icon: true },
+        ];
+
+        if frame.shows-view: VerticalLayout {
+            padding: Tokens.spacing-large;
+
+            ShortcutsView {
+                action-items: ShortcutsState.action-items;
+                category-groups: ShortcutsState.category-groups;
+                shortcut-items: ShortcutsState.key-groups;
+                category-options: ShortcutsState.category-options;
+                keyboard-keys: ShortcutsState.keyboard-keys;
+                pending-conflict: ShortcutsState.pending-conflict;
+                capturing-action-id: ShortcutsState.capturing-action-id;
+                capturing-action-label: ShortcutsState.capturing-action-label;
+                editing-binding-index: ShortcutsState.editing-binding-index;
+                search-text <=> ShortcutsState.search-text;
+                selected-action-id <=> ShortcutsState.selected-action-id;
+                selected-action <=> ShortcutsState.selected-action;
+                search-text-changed(t) => { ShortcutsState.search-text-changed(t); }
+                toggle-category-section(c) => { ShortcutsState.toggle-category-section(c); }
+                select-action(id) => { ShortcutsState.select-action(id); }
+                start-capture(id) => { ShortcutsState.start-capture(id); }
+                cancel-capture => { ShortcutsState.cancel-capture(); }
+                key-captured(id, idx, key, ctrl, shift, alt, meta, mode) => {
+                    ShortcutsState.key-captured(id, idx, key, ctrl, shift, alt, meta, mode);
+                }
+                remove-binding(id, idx) => { ShortcutsState.remove-binding(id, idx); }
+                reset-action(id) => { ShortcutsState.reset-action(id); }
+                reset-all => { ShortcutsState.reset-all(); }
+            }
+        }
+
+        if frame.shows-pages: SettingsPages {
+            IoErrorBanner {
+                message: SettingsState.error;
+                dismissed => { SettingsState.dismiss-error(); }
+            }
+
+            // ==================== 一般 ====================
+            if frame.shows("general"): SettingsPage {
+                title: "一般";
+
+                SettingRow {
+                    label: "エクスプローラーの行を交互に色付けする";
+                    description: "ツリー表示の行を交互に色分けします。";
+                    ToggleSwitch {
+                        checked: SettingsState.explorer-alternating-rows;
+                        toggled(c) => { SettingsState.set-bool("explorer-alternating-rows", c); }
+                    }
+                }
+            }
+
+            // ==================== 外観 ====================
+            if frame.shows("appearance"): SettingsPage {
+                title: "外観";
+
+                LookSettings {
+                    light-themes: SettingsState.light-themes;
+                    dark-themes: SettingsState.dark-themes;
+                    system-has-colors: SettingsState.system-has-colors;
+                    mode <=> SettingsState.look-mode;
+                    system-colors <=> SettingsState.look-system-colors;
+                    light <=> SettingsState.look-light;
+                    dark <=> SettingsState.look-dark;
+                    changed-by-user => { SettingsState.apply-theme-choice(); }
+                }
+
+                SettingBlock {
+                    keywords: "accent color アクセントカラー";
+                    VerticalLayout {
+                        spacing: Tokens.spacing-small;
+                        Text {
+                            text: "アクセントカラー";
+                            color: Tokens.text-primary;
+                            font-size: Tokens.font-size-normal;
+                            font-weight: 500;
+                        }
+
+                        AccentPicker {
+                            source <=> SettingsState.accent-source;
+                            color <=> SettingsState.accent-color;
+                            swatches: SettingsState.accent-swatches;
+                            changed-by-user => { SettingsState.apply-theme-choice(); }
+                        }
+                    }
+                }
+
+                SettingRow {
+                    label: "コーナー半径";
+                    Segmented {
+                        choices: [
+                            { id: "disabled", label: "なし" },
+                            { id: "small", label: "小" },
+                            { id: "medium", label: "中" },
+                            { id: "large", label: "大" },
+                            { id: "circle", label: "円" }
+                        ];
+                        current: SettingsState.corner-radius;
+                        picked(id) => { SettingsState.set-text("corner-radius", id); }
+                    }
+                }
+
+                SettingRow {
+                    label: "ボーダー幅";
+                    Segmented {
+                        choices: [
+                            { id: "disabled", label: "なし" },
+                            { id: "thin", label: "細" },
+                            { id: "default", label: "標準" },
+                            { id: "thick", label: "太" }
+                        ];
+                        current: SettingsState.border-width;
+                        picked(id) => { SettingsState.set-text("border-width", id); }
+                    }
+                }
+
+                SettingRow {
+                    label: "ウィンドウバー";
+                    description: "OS標準のタイトルバーか、アプリ独自のウィンドウバーかを選びます。";
+                    Segmented {
+                        choices: [
+                            { id: "custom", label: "独自" },
+                            { id: "system", label: "OS" }
+                        ];
+                        current: SettingsState.use-system-titlebar ? "system" : "custom";
+                        picked(id) => { SettingsState.set-bool("use-system-titlebar", id == "system"); }
+                    }
+                }
+
+                SettingRow {
+                    label: "UI スケール";
+                    description: "余白の大きさです(0.5〜2.0)。";
+                    ValueSlider {
+                        width: 240px;
+                        minimum: 0.5;
+                        maximum: 2.0;
+                        step: 0.05;
+                        decimals: 2;
+                        value: SettingsState.ui-scale;
+                        value-changed(v) => { SettingsState.set-number("ui-scale", v); }
+                    }
+                }
+
+                SettingRow {
+                    label: "アニメーション";
+                    ToggleSwitch {
+                        checked: SettingsState.animations-enabled;
+                        toggled(c) => { SettingsState.set-bool("animations-enabled", c); }
+                    }
+                }
+
+                if SettingsState.animations-enabled: SettingRow {
+                    label: "アニメーションの速さ";
+                    Segmented {
+                        choices: [
+                            { id: "slow", label: "遅い" },
+                            { id: "normal", label: "標準" },
+                            { id: "fast", label: "速い" }
+                        ];
+                        current: SettingsState.animation-speed;
+                        picked(id) => { SettingsState.set-text("animation-speed", id); }
+                    }
+                }
+
+                SettingRow {
+                    label: "UI フォント";
+                    description: "アプリ全体の表示フォントです(空欄はシステムのフォント)。サイズを指定していない文字に効き、選ぶとすぐ反映されます。";
+                    TextField {
+                        width: 220px;
+                        text: SettingsState.ui-font-family;
+                        placeholder-text: "Noto Sans JP";
+                        accepted(t) => { SettingsState.set-text("ui-font-family", t); }
+                    }
+                }
+
+                SettingRow {
+                    label: "UI フォントサイズ (pt、0 は標準)";
+                    NumberInput {
+                        width: 160px;
+                        value: SettingsState.ui-font-size;
+                        minimum: 0;
+                        maximum: 40;
+                        step: 1;
+                        value-changed(v) => { SettingsState.set-number("ui-font-size", v); }
+                    }
+                }
+            }
+
+            // ==================== レイアウト ====================
+            if frame.shows("layout"): SettingsPage {
+                title: "レイアウト";
+
+                SettingBlock {
+                    keywords: "layout pane split tab bar レイアウト ペイン";
+                    LayoutSettings { }
+                }
+            }
+
+            // ==================== 背景 ====================
+            if frame.shows("background"): SettingsPage {
+                title: "背景";
+
+                if !SettingsState.has-root: Text {
+                    text: "Vault を開くと、Vault 固有の背景画像などを設定できます。";
+                    color: Tokens.on(Ground.surface).text-secondary;
+                }
+
+                if SettingsState.has-root: SettingRow {
+                    label: "背景画像";
+                    ActionButton {
+                        text: "画像を選ぶ...";
+                        clicked => { SettingsState.pick-background(); }
+                    }
+                    if SettingsState.background-path != "": ActionButton {
+                        text: "背景を消す";
+                        clicked => { SettingsState.clear-background(); }
+                    }
+                }
+
+                if SettingsState.has-root && SettingsState.background-path != "": SettingRow {
+                    label: "ペインの不透明度";
+                    ValueSlider {
+                        width: 240px;
+                        minimum: 0.2;
+                        maximum: 1.0;
+                        step: 0.05;
+                        decimals: 2;
+                        value: SettingsState.pane-opacity;
+                        value-changed(v) => { SettingsState.set-number("pane-opacity", v); }
+                    }
+                }
+
+                if SettingsState.has-root && SettingsState.background-path != "": SettingRow {
+                    label: "背景エフェクト";
+                    description: "リアルタイムには適用されません。「生成」を押した時点の設定で一度だけ計算します。";
+                    DropdownButton {
+                        width: 240px;
+                        text: SettingsState.effect-label;
+                        options: SettingsState.effect-labels;
+                        picked(i) => { SettingsState.set-effect-label(SettingsState.effect-labels[i]); }
+                    }
+                }
+
+                if SettingsState.has-root && SettingsState.background-path != "" && SettingsState.effect-is-duotone: SettingRow {
+                    label: "配色";
+                    DropdownButton {
+                        width: 240px;
+                        text: SettingsState.duotone-label;
+                        options: SettingsState.duotone-labels;
+                        picked(i) => { SettingsState.set-duotone-label(SettingsState.duotone-labels[i]); }
+                    }
+                }
+
+                if SettingsState.has-root && SettingsState.background-path != "": VerticalLayout {
+                    spacing: Tokens.spacing-small;
+                    for param in SettingsState.effect-params: SettingRow {
+                        label: param.label;
+                        ValueSlider {
+                            width: 240px;
+                            minimum: param.min;
+                            maximum: param.max;
+                            step: param.step;
+                            decimals: 0;
+                            value: param.value;
+                            value-changed(v) => { SettingsState.set-effect-param(param.key, v); }
+                        }
+                    }
+                }
+
+                if SettingsState.has-root && SettingsState.background-path != "" && SettingsState.effect-label != "なし": SettingRow {
+                    label: "";
+                    description: SettingsState.effect-status;
+                    ActionButton {
+                        text: SettingsState.generating ? "処理中..." : "生成";
+                        enabled: !SettingsState.generating;
+                        clicked => { SettingsState.generate-effect(); }
+                    }
+                }
+            }
+
+            // ==================== Vault ====================
+            if frame.shows("vault"): SettingsPage {
+                title: "Vault";
+
+                SettingRow {
+                    label: "現在の Vault";
+                    description: SettingsState.has-root ? SettingsState.vault-path : "(未選択)";
+                    ActionButton {
+                        text: "Vault を開く...";
+                        clicked => { SettingsState.pick-vault(); }
+                    }
+                }
+
+                SettingBlock {
+                    keywords: "recent vault 最近開いた";
+                    VerticalLayout {
+                        spacing: Tokens.spacing-small;
+                        Text {
+                            text: "最近開いた Vault";
+                            color: Tokens.text-primary;
+                            font-weight: 600;
+                        }
+                        if SettingsState.recent-vaults.length == 0: Text {
+                            text: "(まだありません)";
+                            color: Tokens.on(Ground.surface).text-secondary;
+                        }
+                        for v in SettingsState.recent-vaults: Rectangle {
+                            height: 44px;
+                            background: v.current ? Tokens.on(Ground.surface).selected : Tokens.surface;
+                            border-radius: Tokens.corner-radius;
+
+                            HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 6px;
+                                spacing: 6px;
+
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    alignment: center;
+                                    Text {
+                                        text: v.name + (v.current ? "  (開いています)" : "") + (v.exists ? "" : "  (見つかりません)");
+                                        color: v.exists ? Tokens.text-primary : Tokens.on(Ground.surface).text-disabled;
+                                        font-weight: 600;
+                                        overflow: elide;
+                                    }
+
+                                    Text {
+                                        text: v.path;
+                                        color: Tokens.on(Ground.surface).text-secondary;
+                                        font-size: Tokens.font-size-small;
+                                        overflow: elide;
+                                    }
+                                }
+
+                                Rectangle {
+                                    width: 64px;
+                                    ActionButton {
+                                        y: (parent.height - self.height) / 2;
+                                        text: "開く";
+                                        enabled: v.exists && !v.current;
+                                        clicked => { SettingsState.open-vault(v.path); }
+                                    }
+                                }
+
+                                Rectangle {
+                                    width: 64px;
+                                    ActionButton {
+                                        y: (parent.height - self.height) / 2;
+                                        text: "外す";
+                                        clicked => { SettingsState.forget-vault(v.path); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

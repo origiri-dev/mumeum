@@ -1,18 +1,24 @@
-import { ListView } from "std-widgets.slint";
 import { Tokens, Ground } from "@origiri/tokens.slint";
-import { Icon, TablerIcons } from "@origiri-icons/icons.slint";
+import { TablerIcons } from "@origiri-icons/icons.slint";
 import {
     ActionButton,
+    ActionIconButton,
     ButtonEmphasis,
     IoErrorBanner,
-    FileGrid,
-    FileGridCell,
-    RubberBandArea,
+    CollectionItem,
+    DisclosureHeader,
+    GridView,
+    LabeledCheckBox,
+    TreeNode,
+    TreeView,
     PopupMenu,
     MenuItemEntry,
     ModalDialog,
     ConfirmDialog,
+    OptionToggleGroup,
     TextField,
+    ToolBar,
+    ToolBarSeparator,
     ValueSlider,
     Breadcrumb,
     BreadcrumbSegment,
@@ -25,20 +31,9 @@ export struct ExplorerPlace {
     name: string,
     path: string,
     header: string,
+    group: string,
     can-remove: bool,
     active: bool,
-}
-
-// One visible row of the tree mode.
-export struct ExplorerTreeRow {
-    path: string,
-    name: string,
-    depth: int,
-    is-dir: bool,
-    expanded: bool,
-    selected: bool,
-    is-symlink: bool,
-    is-broken-symlink: bool,
 }
 
 // Pushed in and out by `apps/desktop` (same pattern as `VcsState`): one explorer for the whole app.
@@ -50,15 +45,21 @@ export global ExplorerState {
     in-out property <bool> can-up: false;
     in-out property <bool> can-back: false;
     in-out property <bool> can-forward: false;
-    in-out property <[FileGridCell]> cells: [];
-    in-out property <[ExplorerTreeRow]> tree-rows: [];
+    in-out property <[CollectionItem]> cells: [];
+    in-out property <[TreeNode]> tree-rows: [];
     in-out property <string> count-text: "";
-    // Tile width in px (grid mode).
-    in-out property <float> tile-size: 120;
+    // Tile width in px (grid mode) and row height in px (tree mode).
+    in-out property <float> tile-size: Tokens.tile-size-default / 1px;
+    in-out property <float> tree-row-height: Tokens.control-height / 1px;
+    in-out property <bool> show-labels: true;
     in-out property <string> error: "";
     // Shade every other row of the tree (a setting).
     in-out property <bool> alternating-rows: true;
     in-out property <[ExplorerPlace]> places: [];
+    in-out property <bool> sidebar-open: true;
+    in-out property <bool> storage-collapsed: false;
+    in-out property <bool> places-collapsed: false;
+    in-out property <bool> bookmarks-collapsed: false;
     // What a drag of the selection carries (set by the app whenever the selection changes).
     in-out property <data-transfer> drag-data;
     // The grid's current column count (set by the grid), for the up/down arrow keys.
@@ -109,66 +110,6 @@ export global ExplorerState {
     callback dismiss-error();
 }
 
-component Chip inherits Rectangle {
-    in property <string> text;
-    in property <bool> active;
-    callback clicked();
-    height: 24px;
-    width: max(56px, label.preferred-width + 16px);
-    border-radius: Tokens.corner-radius;
-    background: root.active ? Tokens.on(Ground.surface).selected : (touch.has-hover ? Tokens.on(Ground.surface).hover : Tokens.surface);
-
-    touch := TouchArea {
-        clicked => { root.clicked(); }
-    }
-
-    label := Text {
-        text: root.text;
-        color: Tokens.text-primary;
-        font-size: Tokens.font-size-small;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-    }
-}
-
-component NavButton inherits Rectangle {
-    in property <string> text;
-    in property <bool> enabled: true;
-    callback clicked();
-    height: 24px;
-    width: 28px;
-    border-radius: Tokens.corner-radius;
-    background: root.enabled && touch.has-hover ? Tokens.on(Ground.surface).hover : Tokens.surface;
-
-    touch := TouchArea {
-        enabled: root.enabled;
-        clicked => { root.clicked(); }
-    }
-
-    Text {
-        text: root.text;
-        color: root.enabled ? Tokens.text-primary : Tokens.on(Ground.surface).text-disabled;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-    }
-}
-
-// Reports which tiles of the `FileGrid` it sits in are on screen (rows are `cell-h` tall, `columns` per row).
-component VisibleRange inherits Rectangle {
-    in property <length> viewport-y;
-    in property <length> cell-h;
-    in property <length> grid-height;
-    in property <int> columns;
-    property <int> first-row: max(0, floor(-root.viewport-y / root.cell-h));
-    property <int> first-index: root.first-row * root.columns;
-    property <int> last-index: (root.first-row + ceil(root.grid-height / root.cell-h) + 1) * root.columns - 1;
-    width: 0px;
-    height: 0px;
-    changed first-index => { ExplorerState.visible-range(root.first-index, root.last-index); }
-    changed last-index => { ExplorerState.visible-range(root.first-index, root.last-index); }
-    init => { ExplorerState.visible-range(root.first-index, root.last-index); }
-}
-
 export component ExplorerView inherits Rectangle {
     // Keys work while the view has focus (a click anywhere in it gives it).
     forward-focus: keys;
@@ -176,7 +117,7 @@ export component ExplorerView inherits Rectangle {
     property <length> menu-x: 0px;
     property <length> menu-y: 0px;
     property <int> context-index: -1;
-    property <length> tree-row-height: 24px;
+    property <length> tree-row-height: ExplorerState.tree-row-height * 1px;
 
     function open-context(index: int, x: length, y: length) {
         root.context-index = index;
@@ -225,8 +166,14 @@ export component ExplorerView inherits Rectangle {
         HorizontalLayout {
       // Places: the user's folders, the desktop's bookmarks and the ones added here.
       if ExplorerState.has-root: Rectangle {
-                width: 150px;
+                width: ExplorerState.sidebar-open ? Tokens.sidebar-width : 0px;
+                clip: true;
                 background: Tokens.surface;
+
+                animate width {
+                    duration: 120ms;
+                    easing: ease-out;
+                }
 
                 VerticalLayout {
                     padding: Tokens.spacing-small;
@@ -234,12 +181,26 @@ export component ExplorerView inherits Rectangle {
                     alignment: start;
 
                     for place in ExplorerState.places: VerticalLayout {
+                        property <bool> group-collapsed: place.group == "storage" ? ExplorerState.storage-collapsed : (place.group == "places" ? ExplorerState.places-collapsed : ExplorerState.bookmarks-collapsed);
                         spacing: 1px;
 
-                        if place.header != "": HorizontalLayout {
-                            padding-top: 6px;
-                            padding-left: 4px;
+                        if place.header != "": DisclosureHeader {
                             height: 24px;
+                            label: place.header;
+                            collapsible: true;
+                            expanded: !group-collapsed;
+                            leading-inset: 6px;
+                            trailing-inset: 4px;
+                            toggled(exp) => {
+                                if (place.group == "storage") {
+                                    ExplorerState.storage-collapsed = !exp;
+                                } else if (place.group == "places") {
+                                    ExplorerState.places-collapsed = !exp;
+                                } else {
+                                    ExplorerState.bookmarks-collapsed = !exp;
+                                }
+                            }
+
                             Text {
                                 text: place.header;
                                 color: Tokens.on(Ground.surface).text-secondary;
@@ -249,7 +210,7 @@ export component ExplorerView inherits Rectangle {
                             }
                         }
 
-                        place-drop := DropArea {
+                        if !group-collapsed: place-drop := DropArea {
                             height: 24px;
                             can-drop(event) => { return event.proposed-action; }
                             dropped(event) => {
@@ -314,35 +275,49 @@ export component ExplorerView inherits Rectangle {
             }
 
             VerticalLayout {
-                padding: Tokens.spacing-small;
-                spacing: Tokens.spacing-small;
+                spacing: 0px;
 
                 // Navigation
-                HorizontalLayout {
-                    spacing: 2px;
-                    height: 24px;
+                ToolBar {
+                    if ExplorerState.has-root: ActionIconButton {
+                        ground: Ground.background;
+                        icon: ExplorerState.sidebar-open ? TablerIcons.layout-sidebar-left-collapse : TablerIcons.layout-sidebar-left-expand;
+                        text: ExplorerState.sidebar-open ? "Hide sidebar" : "Show sidebar";
+                        clicked => { ExplorerState.sidebar-open = !ExplorerState.sidebar-open; }
+                    }
 
-                    NavButton {
-                        text: "‹";
+                    if ExplorerState.has-root: ToolBarSeparator { }
+
+                    ActionIconButton {
+                        ground: Ground.background;
+                        icon: TablerIcons.arrow-left;
+                        text: "Back";
                         enabled: ExplorerState.can-back;
                         clicked => { ExplorerState.go-back(); }
                     }
 
-                    NavButton {
-                        text: "›";
+                    ActionIconButton {
+                        ground: Ground.background;
+                        icon: TablerIcons.arrow-right;
+                        text: "Forward";
                         enabled: ExplorerState.can-forward;
                         clicked => { ExplorerState.go-forward(); }
                     }
 
-                    NavButton {
-                        text: "↑";
+                    ActionIconButton {
+                        ground: Ground.background;
+                        icon: TablerIcons.arrow-up;
+                        text: "Up";
                         enabled: ExplorerState.can-up;
                         clicked => { ExplorerState.go-up(); }
                     }
 
+                    ToolBarSeparator { }
+
                     // Breadcrumbs
                     Breadcrumb {
                         horizontal-stretch: 1;
+                        height: Tokens.control-height;
                         segments: ExplorerState.crumbs;
                         enable-drop: true;
                         navigated(path) => { ExplorerState.navigate(path); }
@@ -354,48 +329,82 @@ export component ExplorerView inherits Rectangle {
                     }
                 }
 
-                HorizontalLayout {
-                    spacing: Tokens.spacing-medium;
-                    height: 28px;
-
-                    HorizontalLayout {
-                        spacing: 2px;
-                        alignment: start;
-                        Chip {
-                            text: "Grid";
-                            active: ExplorerState.mode == "grid";
-                            clicked => { ExplorerState.set-mode("grid"); }
-                        }
-
-                        Chip {
-                            text: "Tree";
-                            active: ExplorerState.mode == "tree";
-                            clicked => { ExplorerState.set-mode("tree"); }
-                        }
-                    }
-
+                ToolBar {
                     Text {
+                        height: 100%;
                         text: ExplorerState.count-text;
                         color: Tokens.on(Ground.surface).text-secondary;
                         font-size: Tokens.font-size-small;
                         vertical-alignment: center;
                     }
 
-                    Rectangle { }
+                    Rectangle { horizontal-stretch: 1; }
 
-                    if ExplorerState.mode == "grid": ValueSlider {
-                        width: 120px;
-                        minimum: 84;
-                        maximum: 240;
-                        step: 4;
-                        decimals: 0;
-                        value: ExplorerState.tile-size;
-                        value-changed(v) => { ExplorerState.tile-size = v; }
-                    }
-                    ActionButton {
+                    ActionIconButton {
+                        ground: Ground.background;
+                        icon: TablerIcons.refresh;
                         text: "Refresh";
                         enabled: ExplorerState.has-root;
                         clicked => { ExplorerState.refresh(); }
+                    }
+
+                    ToolBarSeparator { }
+
+                    OptionToggleGroup {
+                        ground: Ground.background;
+                        icon-only: true;
+                        items: [
+                            { id: "grid", label: "Grid", icon: TablerIcons.layout-grid, has-icon: true },
+                            { id: "tree", label: "Tree", icon: TablerIcons.list-tree, has-icon: true },
+                        ];
+                        selected-id: ExplorerState.mode;
+                        selected(id) => { ExplorerState.set-mode(id); }
+                        options-label: "View options";
+                        popover-width: Tokens.popover-width;
+
+                        if ExplorerState.mode == "grid": VerticalLayout {
+                            spacing: Tokens.spacing-small;
+
+                            Text {
+                                text: "Tile size";
+                                color: Tokens.on(Ground.raised).text-secondary;
+                                font-size: Tokens.font-size-small;
+                            }
+
+                            ValueSlider {
+                                minimum: Tokens.tile-size-min / 1px;
+                                maximum: Tokens.tile-size-max / 1px;
+                                step: Tokens.spacing-small / 1px;
+                                decimals: 0;
+                                value: ExplorerState.tile-size;
+                                value-changed(v) => { ExplorerState.tile-size = v; }
+                            }
+
+                            LabeledCheckBox {
+                                ground: Ground.raised;
+                                text: "Show labels";
+                                checked <=> ExplorerState.show-labels;
+                            }
+                        }
+
+                        if ExplorerState.mode == "tree": VerticalLayout {
+                            spacing: Tokens.spacing-small;
+
+                            Text {
+                                text: "Row height";
+                                color: Tokens.on(Ground.raised).text-secondary;
+                                font-size: Tokens.font-size-small;
+                            }
+
+                            ValueSlider {
+                                minimum: Tokens.tree-row-min / 1px;
+                                maximum: Tokens.tree-row-max / 1px;
+                                step: 2;
+                                decimals: 0;
+                                value: ExplorerState.tree-row-height;
+                                value-changed(v) => { ExplorerState.tree-row-height = v; }
+                            }
+                        }
                     }
                 }
 
@@ -412,132 +421,53 @@ export component ExplorerView inherits Rectangle {
                     vertical-stretch: 1;
                 }
 
-                if ExplorerState.has-root && ExplorerState.mode == "grid": grid := FileGrid {
+                if ExplorerState.has-root && ExplorerState.mode == "grid": grid := GridView {
                     vertical-stretch: 1;
-                    cells: ExplorerState.cells;
-                    external-selection: true;
-                    desired-cell-width: ExplorerState.tile-size * 1px;
+                    items: ExplorerState.cells;
+                    item-size: ExplorerState.tile-size * 1px;
+                    show-labels: ExplorerState.show-labels;
+                    selection-mode: "external";
+                    marquee: true;
+                    drag-enabled: true;
+                    drop-enabled: true;
                     drag-data: ExplorerState.drag-data;
                     changed columns => { ExplorerState.columns = self.columns; }
                     init => { ExplorerState.columns = self.columns; }
-                    tile-pressed(i) => { ExplorerState.press(i); }
-                    tile-dropped(i, action) => { ExplorerState.drop-on-row(i, action); }
-                    tile-clicked(i, m) => { ExplorerState.click(i, m.control, m.shift); }
-                    tile-double-clicked(i) => { ExplorerState.activate(i); }
-                    tile-context-menu-requested(i, x, y) => { root.open-context(i, x + grid.x, y + grid.y); }
+                    visible-range(first, last) => { ExplorerState.visible-range(first, last); }
+                    item-pressed(i) => { ExplorerState.press(i); }
+                    item-dropped(i, action) => { ExplorerState.drop-on-row(i, action); }
+                    item-clicked(i, m) => { ExplorerState.click(i, m.control, m.shift); }
+                    item-activated(i) => { ExplorerState.activate(i); }
+                    item-context-menu-requested(i, x, y) => { root.open-context(i, x + grid.x, y + grid.y); }
                     background-clicked(m) => { ExplorerState.background-click(); }
                     marquee-started => { ExplorerState.marquee-started(); }
                     marquee-changed(x, y, w, h, m) => {
                         ExplorerState.marquee-grid(x / 1px, y / 1px, w / 1px, h / 1px, self.columns, self.cell-w / 1px, self.cell-h / 1px, m.control || m.shift);
                     }
-
-                    VisibleRange {
-                        viewport-y: grid.viewport-y;
-                        cell-h: grid.cell-h;
-                        grid-height: grid.height;
-                        columns: grid.columns;
-                    }
                 }
 
-                if ExplorerState.has-root && ExplorerState.mode == "tree": Rectangle {
+                if ExplorerState.has-root && ExplorerState.mode == "tree": tree := TreeView {
                     vertical-stretch: 1;
-                    background: Tokens.surface;
-
-                    // Behind the rows: the presses that land on empty space start the marquee.
-            RubberBandArea {
-                        width: parent.width;
-                        height: parent.height;
-                        require-shift: false;
-                        content-y: -tree-list.content-y;
-                        marquee-started => { ExplorerState.marquee-started(); }
-                        selection-rect-changed(x, y, w, h, m) => {
-                            ExplorerState.marquee-tree(y / 1px, h / 1px, root.tree-row-height / 1px, m.control || m.shift);
-                        }
-                        click-fallback(x, y, m) => { ExplorerState.background-click(); }
-                    }
-
-                    tree-list := ListView {
-                        for row[i] in ExplorerState.tree-rows: row-rect := Rectangle {
-                    // No wider than the list shows, so a long name is elided instead of widening the list.
-                    width: tree-list.visible-width;
-                            height: root.tree-row-height;
-                            background: (row.selected || row-drop.has-drag) ? Tokens.on(Ground.surface).selected : (row-touch.has-hover ? Tokens.on(Ground.surface).hover : ((ExplorerState.alternating-rows && mod(i, 2) == 1) ? Tokens.surface-raised : transparent));
-                            border-radius: Tokens.corner-radius;
-
-                            property <KeyboardModifiers> press-modifiers;
-
-                            row-drop := DropArea {
-                                enabled: row.is-dir;
-                                can-drop(event) => { return event.proposed-action; }
-                                dropped(event) => {
-                                    ExplorerState.drop-on-row(i, event.proposed-action == DragAction.copy ? "copy" : (event.proposed-action == DragAction.link ? "link" : "move"));
-                                    return event.proposed-action;
-                                }
-                                DragArea {
-                                    data: ExplorerState.drag-data;
-                                    allow-copy: true;
-                                    allow-move: true;
-                                    allow-link: true;
-
-                                    row-touch := TouchArea {
-                                        clicked => { ExplorerState.click(i, row-rect.press-modifiers.control, row-rect.press-modifiers.shift); }
-                                        double-clicked => { ExplorerState.activate(i); }
-                                        pointer-event(event) => {
-                                            if (event.kind == PointerEventKind.down) {
-                                                row-rect.press-modifiers = event.modifiers;
-                                                if (event.button == PointerEventButton.left) {
-                                                    ExplorerState.press(i);
-                                                }
-                                                if (event.button == PointerEventButton.right) {
-                                                    root.open-context(i, self.absolute-position.x - root.absolute-position.x + self.mouse-x, self.absolute-position.y - root.absolute-position.y + self.mouse-y);
-                                                }
-                                            }
-                                        }
-                                    }
-
-                                    HorizontalLayout {
-                                        padding-left: 6px + row.depth * 16px;
-                                        padding-right: 6px;
-                                        spacing: 4px;
-                                        alignment: start;
-
-                                        // The disclosure arrow: its own target so a click expands without selecting.
-                        Rectangle {
-                                            width: 16px;
-                                            if row.is-dir: Text {
-                                                text: row.expanded ? "▾" : "▸";
-                                                color: Tokens.on(Ground.surface).text-secondary;
-                                                horizontal-alignment: center;
-                                                vertical-alignment: center;
-                                            }
-                                            if row.is-dir: TouchArea {
-                                                clicked => { ExplorerState.toggle-expanded(i); }
-                                            }
-                                        }
-                        // In a layout an item's own `y` is ignored, so the icon is centred inside a cell of the row's height.
-                        Rectangle {
-                                            width: 14px;
-                                            Icon {
-                                                source: row.is-dir ? TablerIcons.folder : TablerIcons.file;
-                                                colorize: row.is-broken-symlink ? Tokens.destructive : Tokens.on(Ground.surface).text-secondary;
-                                                width: 14px;
-                                                height: 14px;
-                                                y: (parent.height - self.height) / 2;
-                                            }
-                                        }
-
-                                        Text {
-                                            text: row.name;
-                                            color: Tokens.text-primary;
-                                            vertical-alignment: center;
-                                            horizontal-stretch: 1;
-                                            min-width: 0px;
-                                            overflow: elide;
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                    ground: Ground.surface;
+                    nodes: ExplorerState.tree-rows;
+                    item-size: root.tree-row-height;
+                    alternating-rows: ExplorerState.alternating-rows;
+                    show-default-icons: true;
+                    selection-mode: "external";
+                    marquee: true;
+                    drag-enabled: true;
+                    drop-enabled: true;
+                    drag-data: ExplorerState.drag-data;
+                    node-toggled(i, id) => { ExplorerState.toggle-expanded(i); }
+                    item-pressed(i) => { ExplorerState.press(i); }
+                    item-dropped(i, action) => { ExplorerState.drop-on-row(i, action); }
+                    item-clicked(i, m) => { ExplorerState.click(i, m.control, m.shift); }
+                    item-activated(i) => { ExplorerState.activate(i); }
+                    item-context-menu-requested(i, x, y) => { root.open-context(i, x + tree.x, y + tree.y); }
+                    background-clicked(m) => { ExplorerState.background-click(); }
+                    marquee-started => { ExplorerState.marquee-started(); }
+                    marquee-changed(x, y, w, h, m) => {
+                        ExplorerState.marquee-tree(y / 1px, h / 1px, tree.row-step / 1px, m.control || m.shift);
                     }
                 }
             }

@@ -1,0 +1,21 @@
+[package]
+name = "mumeum-settings"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+readme = "README.md"
+# Exposes `ui/` to the app's Slint build as `DEP_MUMEUM_SETTINGS_UI_DIR`.
+links = "mumeum_settings"
+build = "build.rs"
+
+[dependencies]
+origiri-config = { workspace = true }
+origiri-settings = { workspace = true }
+origiri-theme = { workspace = true }
+toml = { workspace = true }
+image = { workspace = true }
+rayon = { workspace = true }
+
+[dev-dependencies]
+tempfile = "3"
