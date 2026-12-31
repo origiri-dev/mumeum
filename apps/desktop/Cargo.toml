@@ -28,7 +28,7 @@ origiri-icons = { workspace = true }
 origiri-panes = { workspace = true }
 origiri-settings = { workspace = true }
 origiri-shortcuts = { workspace = true }
-origiri-theme = { workspace = true }
+origiri-theme = { workspace = true, features = ["system"] }
 origiri-windows = { workspace = true }
 origiri-workspace = { workspace = true }
 

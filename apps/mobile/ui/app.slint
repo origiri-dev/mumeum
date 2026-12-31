@@ -1,0 +1,934 @@
+import { ListView, TextEdit } from "std-widgets.slint";
+import { Icon, TablerIcons } from "@origiri-icons/icons.slint";
+import { Colors, Ground, Metrics } from "@origiri-mobile/tokens.slint";
+import {
+    ActionRow,
+    ActionSheet,
+    BottomNavBar,
+    BubbleButton,
+    BubbleChip,
+    Card,
+    ConfirmDialog,
+    Divider,
+    Fab,
+    LabeledField,
+    PillButton,
+    ScrollView,
+    Section,
+    SegmentedControl,
+    SettingHeader,
+    SettingsPage,
+    TextField,
+    TextInputDialog,
+    TopBar,
+} from "@origiri-mobile/widgets.slint";
+
+export { Metrics, Theme, ThemeColors } from "@origiri-mobile/tokens.slint";
+
+export struct MobileEntry {
+    name: string,
+    subtitle: string,
+    path: string,
+    is-dir: bool,
+    cached: bool,
+    kind: string,
+    rating: int,
+    thumbnail: image,
+    has-thumbnail: bool,
+}
+
+component MediaListRow inherits Rectangle {
+    in property <MobileEntry> entry;
+    callback clicked();
+    callback long-pressed();
+
+    vertical-stretch: 0;
+    height: 64px * Metrics.ui-scale;
+    background: touch.pressed ? Colors.on(Ground.background).hover : transparent;
+
+    HorizontalLayout {
+        padding-left: Metrics.gutter;
+        padding-right: Metrics.gutter;
+        spacing: Metrics.spacing-md;
+
+        VerticalLayout {
+            alignment: center;
+
+            Rectangle {
+                width: 44px * Metrics.ui-scale;
+                height: 44px * Metrics.ui-scale;
+                border-radius: Metrics.radius-sm;
+                border-width: Metrics.border-width;
+                border-color: Colors.on(Ground.background).border;
+                background: Colors.surface-elevated;
+                clip: true;
+
+                if root.entry.has-thumbnail: Image {
+                    width: 100%;
+                    height: 100%;
+                    source: root.entry.thumbnail;
+                    image-fit: cover;
+                }
+
+                if !root.entry.has-thumbnail: Icon {
+                    x: round((parent.width - self.width) / 2 / 1px) * 1px;
+                    y: round((parent.height - self.height) / 2 / 1px) * 1px;
+                    width: Metrics.icon-md;
+                    height: Metrics.icon-md;
+                    source: root.entry.is-dir
+                        ? TablerIcons.folder
+                        : (root.entry.kind == "image" ? TablerIcons.photo : TablerIcons.file-text);
+                    colorize: root.entry.is-dir ? Colors.primary : Colors.on(Ground.raised).text-secondary;
+                }
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: Metrics.spacing-2xs;
+
+            Text {
+                min-width: 0px;
+                text: root.entry.name;
+                font-size: Metrics.font-body;
+                font-weight: root.entry.is-dir ? 600 : 400;
+                color: Colors.foreground;
+                overflow: elide;
+            }
+
+            if root.entry.subtitle != "": Text {
+                min-width: 0px;
+                text: root.entry.subtitle;
+                font-size: Metrics.font-caption;
+                color: Colors.on(Ground.background).text-secondary;
+                overflow: elide;
+            }
+        }
+
+        if root.entry.rating > 0: VerticalLayout {
+            alignment: center;
+            Text {
+                text: root.entry.rating + "★";
+                font-size: Metrics.font-sm;
+                font-weight: 700;
+                color: Colors.warning;
+            }
+        }
+
+        if !root.entry.is-dir && !root.entry.cached: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: Metrics.spacing-sm;
+                height: Metrics.spacing-sm;
+                border-radius: self.width / 2;
+                background: Colors.warning;
+            }
+        }
+
+        if root.entry.is-dir: VerticalLayout {
+            alignment: center;
+            Icon {
+                source: TablerIcons.chevron-right;
+                width: Metrics.icon-sm;
+                height: Metrics.icon-sm;
+                colorize: Colors.on(Ground.background).text-secondary;
+            }
+        }
+    }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+component MediaGridCell inherits Rectangle {
+    in property <MobileEntry> entry;
+    callback clicked();
+
+    horizontal-stretch: 1;
+    min-width: 0px;
+    height: 124px * Metrics.ui-scale;
+    border-radius: Metrics.radius-md;
+    border-width: Metrics.border-width;
+    border-color: Colors.on(Ground.raised).border;
+    background: touch.pressed ? Colors.on(Ground.raised).hover : Colors.surface-elevated;
+    clip: true;
+
+    VerticalLayout {
+        padding: Metrics.spacing-xs;
+        spacing: Metrics.spacing-xs;
+
+        Rectangle {
+            vertical-stretch: 1;
+            min-height: 0px;
+            border-radius: Metrics.radius-sm;
+            background: Colors.on(Ground.raised).entry;
+            clip: true;
+
+            if root.entry.has-thumbnail: Image {
+                width: 100%;
+                height: 100%;
+                source: root.entry.thumbnail;
+                image-fit: cover;
+            }
+
+            if !root.entry.has-thumbnail: Icon {
+                x: round((parent.width - self.width) / 2 / 1px) * 1px;
+                y: round((parent.height - self.height) / 2 / 1px) * 1px;
+                width: Metrics.icon-lg;
+                height: Metrics.icon-lg;
+                source: root.entry.is-dir
+                    ? TablerIcons.folder
+                    : (root.entry.kind == "image" ? TablerIcons.photo : TablerIcons.file-text);
+                colorize: root.entry.is-dir ? Colors.primary : Colors.on(Ground.raised).text-secondary;
+            }
+
+            if root.entry.rating > 0: Rectangle {
+                x: Metrics.spacing-xs;
+                y: Metrics.spacing-xs;
+                width: 28px * Metrics.ui-scale;
+                height: 18px * Metrics.ui-scale;
+                border-radius: self.height / 2;
+                background: #000000aa;
+
+                Text {
+                    width: 100%;
+                    height: 100%;
+                    text: root.entry.rating + "★";
+                    font-size: Metrics.font-badge;
+                    font-weight: 700;
+                    color: Colors.warning;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+            }
+
+            if !root.entry.is-dir && !root.entry.cached: Rectangle {
+                x: parent.width - self.width - Metrics.spacing-xs;
+                y: Metrics.spacing-xs;
+                width: Metrics.spacing-sm;
+                height: Metrics.spacing-sm;
+                border-radius: self.width / 2;
+                background: Colors.warning;
+            }
+        }
+
+        Text {
+            vertical-stretch: 0;
+            text: root.entry.name;
+            font-size: Metrics.font-sm;
+            font-weight: root.entry.is-dir ? 600 : 400;
+            color: Colors.foreground;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+    }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+component VirtualMediaList inherits Rectangle {
+    in property <[MobileEntry]> items: [];
+    in property <bool> grid-mode: true;
+    in property <int> tab-id: 0;
+    callback item-clicked(int);
+    callback visible-range(int, int, int);
+
+    property <length> list-row-h: 64px * Metrics.ui-scale;
+    property <length> grid-row-h: 132px * Metrics.ui-scale;
+    property <length> active-row-h: root.grid-mode ? root.grid-row-h : root.list-row-h;
+    property <int> row-count: root.grid-mode ? ceil(root.items.length / 3) : root.items.length;
+    property <int> cols: root.grid-mode ? 3 : 1;
+
+    property <int> first-row: max(0, floor(-lv.content-y / max(1px, root.active-row-h)));
+    property <int> last-row: max(0, ceil((-lv.content-y + lv.height) / max(1px, root.active-row-h))) + 1;
+    property <int> first-visible: root.first-row * root.cols;
+    property <int> last-visible: (root.last-row + 1) * root.cols;
+
+    changed first-visible => { root.visible-range(root.tab-id, root.first-visible, root.last-visible); }
+    changed last-visible => { root.visible-range(root.tab-id, root.first-visible, root.last-visible); }
+    init => { root.visible-range(root.tab-id, root.first-visible, root.last-visible); }
+
+    lv := ListView {
+        width: 100%;
+        height: 100%;
+        vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+
+        for r in root.row-count: Rectangle {
+            height: root.active-row-h;
+
+            if !root.grid-mode && r < root.items.length: MediaListRow {
+                width: 100%;
+                height: 100%;
+                entry: root.items[r];
+                clicked => { root.item-clicked(r); }
+            }
+
+            if root.grid-mode: HorizontalLayout {
+                padding-left: Metrics.spacing-md;
+                padding-right: Metrics.spacing-md;
+                padding-top: Metrics.spacing-xs;
+                padding-bottom: Metrics.spacing-xs;
+                spacing: Metrics.spacing-sm;
+
+                for c in 3: Rectangle {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+
+                    if (r * 3 + c) < root.items.length: MediaGridCell {
+                        width: 100%;
+                        height: 100%;
+                        entry: root.items[r * 3 + c];
+                        clicked => { root.item-clicked(r * 3 + c); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "Mumeum Mobile";
+    preferred-width: 390px;
+    preferred-height: 844px;
+    background: Colors.page-background;
+
+    in property <string> current-path: "";
+    in property <string> source-label: "Local";
+    in property <bool> can-go-up: false;
+    in property <bool> loading: false;
+    in-out property <bool> grid-mode: true;
+    in property <[MobileEntry]> entries;
+    in property <[MobileEntry]> collection-entries;
+    in property <string> collection-count-text: "0 items";
+    in-out property <int> active-tab: 0;
+    in-out property <int> collection-filter: 0;
+    in-out property <string> collection-query: "";
+    in property <string> status-message: "";
+    in property <string> cache-size-text: "0 B";
+    in-out property <int> ui-scale-index: 1;
+    in-out property <int> theme-mode-index: 0;
+    in-out property <int> material-variant-index: 0;
+    in-out property <string> seed-hex: "#6750A4";
+    in-out property <bool> use-wallpaper-seed: false;
+    in property <length> native-inset-top: 0px;
+    in property <length> native-inset-bottom: 0px;
+    in property <length> native-keyboard: 0px;
+
+    property <length> inset-top: max(root.safe-area-insets.top, root.native-inset-top);
+    property <length> base-inset-bottom: max(root.safe-area-insets.bottom, root.native-inset-bottom);
+    property <length> keyboard: max(
+        root.virtual-keyboard-position.y > 0px
+            ? max(0px, root.height - root.virtual-keyboard-position.y)
+            : 0px,
+        root.native-keyboard
+    );
+    property <length> inset-bottom: max(root.base-inset-bottom, root.keyboard);
+
+    in-out property <bool> preview-open: false;
+    in property <string> preview-title: "";
+    in property <string> preview-meta: "";
+    in-out property <int> preview-rating: 0;
+    in property <bool> preview-is-image: false;
+    in property <image> preview-image;
+    in-out property <string> preview-text: "";
+
+    in-out property <string> webdav-url: "";
+    in-out property <string> webdav-user: "";
+    in-out property <string> webdav-password: "";
+    in property <bool> webdav-connected: false;
+
+    in-out property <bool> new-file-open: false;
+    in-out property <string> new-file-draft: "";
+    in-out property <bool> action-sheet-open: false;
+    in property <string> action-sheet-title: "";
+    in-out property <bool> confirm-delete-open: false;
+
+    callback toggle-source();
+    callback tab-selected(int);
+    callback go-up();
+    callback refresh-dir();
+    callback select-entry(int);
+    callback long-press-entry(string, string);
+    callback open-collection-index(int);
+    callback collection-filter-changed(int);
+    callback collection-query-changed(string);
+    callback scan-collections();
+    callback request-visible-thumbs(int, int, int);
+    callback set-preview-rating(int);
+    callback save-preview-text(string);
+    callback reload-preview();
+    callback close-preview();
+    callback create-file(string);
+    callback confirm-delete-entry();
+    callback connect-webdav(string, string, string);
+    callback disconnect-webdav();
+    callback clear-cache();
+    callback appearance-changed(int, int, string, bool, int);
+
+    if !root.preview-open: Rectangle {
+        width: 100%;
+        height: 100%;
+
+        VerticalLayout {
+            width: 100%;
+            height: 100%;
+
+            TopBar {
+                inset-top: root.inset-top;
+                if root.active-tab == 0 && root.can-go-up: BubbleButton {
+                    ground: Ground.surface;
+                    icon: TablerIcons.arrow-left;
+                    accessible-label: @tr("Up");
+                    clicked => { root.go-up(); }
+                }
+
+                Text {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    text: root.active-tab == 0
+                        ? root.current-path
+                        : (root.active-tab == 1 ? @tr("Collections") : @tr("Remote & Cache"));
+                    font-size: Metrics.font-subtitle;
+                    font-weight: 600;
+                    color: Colors.foreground;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+
+                BubbleChip {
+                    ground: Ground.surface;
+                    icon: root.webdav-connected ? TablerIcons.cloud : TablerIcons.folder;
+                    text: root.source-label;
+                    clicked => { root.toggle-source(); }
+                }
+
+                if root.active-tab != 2: BubbleButton {
+                    ground: Ground.surface;
+                    icon: root.grid-mode ? TablerIcons.list : TablerIcons.layout-grid;
+                    accessible-label: @tr("Toggle Grid");
+                    clicked => { root.grid-mode = !root.grid-mode; }
+                }
+
+                BubbleButton {
+                    ground: Ground.surface;
+                    icon: TablerIcons.refresh;
+                    spinning: root.loading;
+                    accessible-label: @tr("Refresh");
+                    clicked => { root.refresh-dir(); }
+                }
+            }
+
+            if root.status-message != "": Rectangle {
+                vertical-stretch: 0;
+                height: Metrics.spacing-3xl;
+                background: Colors.on(Ground.background).accent-soft;
+
+                Text {
+                    x: Metrics.gutter;
+                    width: parent.width - Metrics.gutter * 2;
+                    height: 100%;
+                    text: root.status-message;
+                    font-size: Metrics.font-sm;
+                    color: Colors.foreground;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+
+            if root.active-tab == 0: VirtualMediaList {
+                vertical-stretch: 1;
+                items: root.entries;
+                grid-mode: root.grid-mode;
+                tab-id: 0;
+                item-clicked(idx) => { root.select-entry(idx); }
+                visible-range(t, first, last) => { root.request-visible-thumbs(t, first, last); }
+            }
+
+            if root.active-tab == 1: VerticalLayout {
+                vertical-stretch: 1;
+
+                HorizontalLayout {
+                    vertical-stretch: 0;
+                    padding-left: Metrics.gutter;
+                    padding-right: Metrics.gutter;
+                    padding-top: Metrics.spacing-sm;
+                    spacing: Metrics.spacing-sm;
+
+                    TextField {
+                        horizontal-stretch: 1;
+                        ground: Ground.background;
+                        placeholder-text: @tr("Search name, tag, or #RRGGBB...");
+                        text <=> root.collection-query;
+                        edited(q) => { root.collection-query-changed(q); }
+                    }
+
+                    BubbleButton {
+                        ground: Ground.background;
+                        icon: TablerIcons.scan;
+                        accessible-label: @tr("Scan");
+                        clicked => { root.scan-collections(); }
+                    }
+                }
+
+                HorizontalLayout {
+                    vertical-stretch: 0;
+                    padding-left: Metrics.gutter;
+                    padding-right: Metrics.gutter;
+                    padding-top: Metrics.spacing-xs;
+                    padding-bottom: Metrics.spacing-xs;
+                    spacing: Metrics.spacing-sm;
+
+                    SegmentedControl {
+                        horizontal-stretch: 1;
+                        ground: Ground.background;
+                        options: [@tr("All"), @tr("Images"), @tr("Rated"), @tr("Docs")];
+                        selected: root.collection-filter;
+                        changed(idx) => { root.collection-filter-changed(idx); }
+                    }
+
+                    Text {
+                        text: root.collection-count-text;
+                        font-size: Metrics.font-caption;
+                        color: Colors.on(Ground.background).text-secondary;
+                        vertical-alignment: center;
+                    }
+                }
+
+                Divider {
+                    ground: Ground.background;
+                }
+
+                VirtualMediaList {
+                    vertical-stretch: 1;
+                    items: root.collection-entries;
+                    grid-mode: root.grid-mode;
+                    tab-id: 1;
+                    item-clicked(idx) => { root.open-collection-index(idx); }
+                    visible-range(t, first, last) => { root.request-visible-thumbs(t, first, last); }
+                }
+            }
+
+            if root.active-tab == 2: SettingsPage {
+                vertical-stretch: 1;
+                inset-bottom: root.base-inset-bottom;
+
+                Section {
+                    title: @tr("REMOTE STATUS");
+
+                    Card {
+                        VerticalLayout {
+                            spacing: Metrics.spacing-2xs;
+
+                            Text {
+                                text: root.webdav-connected ? @tr("Connected to WebDAV") : @tr("Local Mode");
+                                font-size: Metrics.font-body;
+                                font-weight: 600;
+                                color: Colors.foreground;
+                            }
+
+                            Text {
+                                text: root.webdav-connected
+                                    ? @tr("Browsing remote vault with on-demand cache.")
+                                    : @tr("Connect to a WebDAV server to browse remote files.");
+                                font-size: Metrics.font-caption;
+                                color: Colors.on(Ground.raised).text-secondary;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+
+                Section {
+                    title: @tr("WEBDAV REMOTE (TOMET-AUTH)");
+
+                    Card {
+                        LabeledField {
+                            label: @tr("Server URL");
+                            text <=> root.webdav-url;
+                        }
+
+                        LabeledField {
+                            label: @tr("Username (empty for Bearer token)");
+                            text <=> root.webdav-user;
+                        }
+
+                        LabeledField {
+                            label: @tr("Password / Bearer Token");
+                            text <=> root.webdav-password;
+                            input-type: InputType.password;
+                        }
+
+                        HorizontalLayout {
+                            spacing: Metrics.spacing-sm;
+                            alignment: end;
+
+                            if root.webdav-connected: PillButton {
+                                ground: Ground.raised;
+                                text: @tr("Disconnect");
+                                clicked => { root.disconnect-webdav(); }
+                            }
+
+                            PillButton {
+                                ground: Ground.raised;
+                                text: @tr("Connect");
+                                fill: Colors.primary;
+                                pressed-fill: Colors.accent-pressed;
+                                text-color: Colors.text-on-accent;
+                                bold: true;
+                                clicked => {
+                                    if (!root.loading) {
+                                        root.connect-webdav(root.webdav-url, root.webdav-user, root.webdav-password);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if root.active-tab == 3: SettingsPage {
+                vertical-stretch: 1;
+                inset-bottom: root.base-inset-bottom;
+
+                Section {
+                    title: @tr("APPEARANCE");
+
+                    Card {
+                        SettingHeader {
+                            title: @tr("Theme Mode");
+                            subtitle: @tr("Follow system dark mode or pin light / dark.");
+                        }
+
+                        SegmentedControl {
+                            ground: Ground.raised;
+                            options: ["System", "Light", "Dark"];
+                            selected: root.theme-mode-index;
+                            changed(idx) => {
+                                root.theme-mode-index = idx;
+                                root.appearance-changed(idx, root.material-variant-index, root.seed-hex, root.use-wallpaper-seed, root.ui-scale-index);
+                            }
+                        }
+
+                        Divider {
+                            ground: Ground.raised;
+                        }
+
+                        SettingHeader {
+                            title: @tr("Material Style");
+                            subtitle: @tr("Material 3 Expressive palette generation variant.");
+                        }
+
+                        SegmentedControl {
+                            ground: Ground.raised;
+                            options: ["Tonal", "Expressive", "Vivid", "Mono"];
+                            selected: root.material-variant-index;
+                            changed(idx) => {
+                                root.material-variant-index = idx;
+                                root.appearance-changed(root.theme-mode-index, idx, root.seed-hex, root.use-wallpaper-seed, root.ui-scale-index);
+                            }
+                        }
+
+                        Divider {
+                            ground: Ground.raised;
+                        }
+
+                        SettingHeader {
+                            title: @tr("Seed Color");
+                            subtitle: @tr("Use Android wallpaper color or pick an accent seed.");
+                        }
+
+                        HorizontalLayout {
+                            spacing: Metrics.spacing-sm;
+
+                            PillButton {
+                                ground: Ground.raised;
+                                text: @tr("Wallpaper");
+                                fill: root.use-wallpaper-seed ? Colors.primary : Colors.on(Ground.raised).hover;
+                                text-color: root.use-wallpaper-seed ? Colors.text-on-accent : Colors.foreground;
+                                bold: root.use-wallpaper-seed;
+                                clicked => {
+                                    root.use-wallpaper-seed = !root.use-wallpaper-seed;
+                                    root.appearance-changed(root.theme-mode-index, root.material-variant-index, root.seed-hex, root.use-wallpaper-seed, root.ui-scale-index);
+                                }
+                            }
+
+                            for swatch in [
+                                { hex: "#6750A4", c: #6750A4 },
+                                { hex: "#2B6CB0", c: #2B6CB0 },
+                                { hex: "#0F766E", c: #0F766E },
+                                { hex: "#C2410C", c: #C2410C },
+                                { hex: "#BE185D", c: #BE185D },
+                            ]: Rectangle {
+                                width: 32px * Metrics.ui-scale;
+                                height: 32px * Metrics.ui-scale;
+                                border-radius: 999px;
+                                background: swatch.c;
+                                border-width: (!root.use-wallpaper-seed && root.seed-hex == swatch.hex) ? 3px : 1px;
+                                border-color: (!root.use-wallpaper-seed && root.seed-hex == swatch.hex) ? Colors.foreground : Colors.on(Ground.raised).border;
+
+                                TouchArea {
+                                    clicked => {
+                                        root.use-wallpaper-seed = false;
+                                        root.seed-hex = swatch.hex;
+                                        root.appearance-changed(root.theme-mode-index, root.material-variant-index, swatch.hex, false, root.ui-scale-index);
+                                    }
+                                }
+                            }
+                        }
+
+                        LabeledField {
+                            label: @tr("Custom Seed (#RRGGBB)");
+                            text <=> root.seed-hex;
+                        }
+
+                        HorizontalLayout {
+                            alignment: end;
+
+                            PillButton {
+                                ground: Ground.raised;
+                                text: @tr("Apply Color");
+                                clicked => {
+                                    root.use-wallpaper-seed = false;
+                                    root.appearance-changed(root.theme-mode-index, root.material-variant-index, root.seed-hex, false, root.ui-scale-index);
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Section {
+                    title: @tr("DISPLAY");
+
+                    Card {
+                        SettingHeader {
+                            title: @tr("UI Scale");
+                            subtitle: @tr("Adjust text and touch target size for your screen.");
+                        }
+
+                        SegmentedControl {
+                            ground: Ground.raised;
+                            options: ["0.85x", "1.0x", "1.15x", "1.3x"];
+                            selected: root.ui-scale-index;
+                            changed(idx) => {
+                                root.ui-scale-index = idx;
+                                Metrics.ui-scale = idx == 0 ? 0.85 : (idx == 1 ? 1.0 : (idx == 2 ? 1.15 : 1.3));
+                                root.appearance-changed(root.theme-mode-index, root.material-variant-index, root.seed-hex, root.use-wallpaper-seed, idx);
+                            }
+                        }
+                    }
+                }
+
+                Section {
+                    title: @tr("CACHE & STORAGE");
+
+                    Card {
+                        HorizontalLayout {
+                            spacing: Metrics.spacing-md;
+
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: Metrics.spacing-2xs;
+
+                                Text {
+                                    text: @tr("Local Cache");
+                                    font-size: Metrics.font-body;
+                                    font-weight: 600;
+                                    color: Colors.foreground;
+                                }
+
+                                Text {
+                                    text: @tr("Cached media & thumbnails: ") + root.cache-size-text;
+                                    font-size: Metrics.font-caption;
+                                    color: Colors.on(Ground.raised).text-secondary;
+                                }
+                            }
+
+                            PillButton {
+                                ground: Ground.raised;
+                                text: @tr("Clear Cache");
+                                clicked => { root.clear-cache(); }
+                            }
+                        }
+                    }
+                }
+            }
+
+            BottomNavBar {
+                active-index: root.active-tab;
+                inset-bottom: root.base-inset-bottom;
+                items: [
+                    { icon: TablerIcons.folder, label: @tr("Files") },
+                    { icon: TablerIcons.photo, label: @tr("Collections") },
+                    { icon: TablerIcons.cloud, label: @tr("Remote") },
+                    { icon: TablerIcons.settings, label: @tr("Settings") },
+                ];
+                selected(idx) => {
+                    root.active-tab = idx;
+                    root.tab-selected(idx);
+                    if (idx == 0 || idx == 1) {
+                        root.request-visible-thumbs(idx, 0, 24);
+                    }
+                }
+            }
+        }
+
+        if root.active-tab == 0: Fab {
+            x: parent.width - self.width - Metrics.gutter;
+            y: parent.height - Metrics.bottom-bar-height - root.base-inset-bottom - self.height - Metrics.gutter;
+            accessible-label: @tr("New File");
+            clicked => {
+                root.new-file-draft = "";
+                root.new-file-open = true;
+            }
+        }
+    }
+
+    if root.preview-open: VerticalLayout {
+        width: 100%;
+        height: 100%;
+
+        TopBar {
+            inset-top: root.inset-top;
+            BubbleButton {
+                ground: Ground.surface;
+                icon: TablerIcons.arrow-left;
+                accessible-label: @tr("Back");
+                clicked => { root.close-preview(); }
+            }
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+
+                Text {
+                    min-width: 0px;
+                    text: root.preview-title;
+                    font-size: Metrics.font-subtitle;
+                    font-weight: 600;
+                    color: Colors.foreground;
+                    overflow: elide;
+                }
+
+                if root.preview-meta != "": Text {
+                    min-width: 0px;
+                    text: root.preview-meta;
+                    font-size: Metrics.font-caption;
+                    color: Colors.on(Ground.surface).text-secondary;
+                    overflow: elide;
+                }
+            }
+
+            BubbleButton {
+                ground: Ground.surface;
+                icon: TablerIcons.refresh;
+                spinning: root.loading;
+                accessible-label: @tr("Reload");
+                clicked => { root.reload-preview(); }
+            }
+
+            if !root.preview-is-image: BubbleButton {
+                ground: Ground.surface;
+                icon: TablerIcons.device-floppy;
+                accessible-label: @tr("Save");
+                clicked => { root.save-preview-text(root.preview-text); }
+            }
+        }
+
+        if root.preview-is-image: Rectangle {
+            vertical-stretch: 1;
+            background: Colors.page-background;
+
+            Image {
+                width: 100%;
+                height: 100%;
+                source: root.preview-image;
+                image-fit: contain;
+            }
+        }
+
+        if !root.preview-is-image: Rectangle {
+            vertical-stretch: 1;
+            background: Colors.on(Ground.background).entry;
+
+            VerticalLayout {
+                padding: Metrics.spacing-sm;
+
+                TextEdit {
+                    vertical-stretch: 1;
+                    text <=> root.preview-text;
+                    font-size: Metrics.font-md;
+                }
+            }
+        }
+
+        Rectangle {
+            vertical-stretch: 0;
+            height: Metrics.touch + root.inset-bottom;
+            background: Colors.surface;
+
+            HorizontalLayout {
+                padding-left: Metrics.gutter;
+                padding-right: Metrics.gutter;
+                padding-bottom: root.inset-bottom;
+                spacing: Metrics.spacing-xs;
+                alignment: center;
+
+                for star in [1, 2, 3, 4, 5]: BubbleButton {
+                    ground: Ground.surface;
+                    icon: TablerIcons.star;
+                    tint: star <= root.preview-rating ? Colors.warning : Colors.on(Ground.surface).text-disabled;
+                    accessible-label: @tr("Rate");
+                    clicked => {
+                        root.set-preview-rating(star == root.preview-rating ? 0 : star);
+                    }
+                }
+            }
+        }
+    }
+
+    TextInputDialog {
+        open: root.new-file-open;
+        inset-bottom: root.inset-bottom;
+        title: @tr("New File");
+        text-draft <=> root.new-file-draft;
+        save(name) => {
+            root.new-file-open = false;
+            root.create-file(name);
+        }
+        cancel => { root.new-file-open = false; }
+    }
+
+    ActionSheet {
+        open: root.action-sheet-open;
+        inset-bottom: root.inset-bottom;
+        title: root.action-sheet-title;
+        cancel => { root.action-sheet-open = false; }
+
+        ActionRow {
+            text: @tr("Delete");
+            tint: Colors.danger;
+            clicked => {
+                root.action-sheet-open = false;
+                root.confirm-delete-open = true;
+            }
+        }
+    }
+
+    ConfirmDialog {
+        open: root.confirm-delete-open;
+        inset-bottom: root.inset-bottom;
+        title: @tr("Delete file?");
+        body: root.action-sheet-title;
+        confirm-text: @tr("Delete");
+        confirm => {
+            root.confirm-delete-open = false;
+            root.confirm-delete-entry();
+        }
+        cancel => { root.confirm-delete-open = false; }
+    }
+}

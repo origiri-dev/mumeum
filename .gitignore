@@ -5,6 +5,10 @@
 # -----------------------------------------------------------------------
 
 #= Project-specific
+apps/mobile/android/.gradle/
+apps/mobile/android/build/
+apps/mobile/android/app/build/
+apps/mobile/android/app/src/main/jniLibs/
 
 # -----------------------------------------------------------------------
 # Shared ignore rules

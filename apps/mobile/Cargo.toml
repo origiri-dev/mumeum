@@ -1,0 +1,55 @@
+[package]
+name = "mumeum-mobile"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["lib", "cdylib", "staticlib"]
+
+[[bin]]
+name = "mumeum-mobile"
+path = "src/main.rs"
+
+[dependencies]
+mumeum-collections = { workspace = true }
+mumeum-explorer = { workspace = true }
+mumeum-fs = { workspace = true }
+mumeum-index = { workspace = true }
+mumeum-preview = { workspace = true }
+mumeum-properties = { workspace = true }
+mumeum-selection = { workspace = true }
+
+#= Origiri
+origiri-android = { workspace = true, features = ["fonts", "haptic", "insets", "system-ui"] }
+origiri-icons = { workspace = true }
+origiri-mobile = { workspace = true }
+origiri-theme = { workspace = true }
+
+#= Tomet
+tomet-auth = { workspace = true }
+tomet-auth-android = { workspace = true }
+tomet-remote = { workspace = true }
+tomet-remote-webdav = { workspace = true }
+
+#= Crates.io
+anyhow = { workspace = true }
+image = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+ureq = { workspace = true }
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+slint = { workspace = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+slint = { version = "1.19", default-features = false, features = [
+  "backend-android-activity-06",
+  "compat-1-2",
+  "renderer-femtovg",
+] }
+
+[build-dependencies]
+origiri-build = { workspace = true }
+slint-build = { workspace = true }

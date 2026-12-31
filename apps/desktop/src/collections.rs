@@ -5,6 +5,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::rc::{Rc, Weak};
 
+use mumeum_collections::parse_hex_rgb;
 use mumeum_index::{MediaItem, SearchFilter};
 use mumeum_selection::{Selection, select_grid_in_rect};
 use rayon::prelude::*;
@@ -42,17 +43,6 @@ pub struct CollectionsBinding {
 
 thread_local! {
     static INSTANCE: RefCell<Weak<CollectionsBinding>> = const { RefCell::new(Weak::new()) };
-}
-
-fn parse_hex_rgb(hex: &str) -> Option<(u8, u8, u8)> {
-    let s = hex.trim().strip_prefix('#')?;
-    if s.len() != 6 {
-        return None;
-    }
-    let r = u8::from_str_radix(&s[0..2], 16).ok()?;
-    let g = u8::from_str_radix(&s[2..4], 16).ok()?;
-    let b = u8::from_str_radix(&s[4..6], 16).ok()?;
-    Some((r, g, b))
 }
 
 impl CollectionsBinding {

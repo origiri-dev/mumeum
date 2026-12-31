@@ -17,7 +17,20 @@ let
       "rust-analyzer"
     ])
     fenix.targets.x86_64-pc-windows-msvc.stable.rust-std
+    fenix.targets.aarch64-linux-android.stable.rust-std
+    fenix.targets.x86_64-linux-android.stable.rust-std
   ];
+  androidSdk = pkgs.androidenv.composeAndroidPackages {
+    platformVersions = [ "34" ];
+    buildToolsVersions = [ "34.0.0" ];
+    includeNDK = true;
+    ndkVersion = "30.0.15729638-rc2";
+    abiVersions = [ "x86_64" ];
+    includeEmulator = true;
+    includeSystemImages = true;
+    systemImageTypes = [ "google_apis" ];
+  };
+  androidHome = "${androidSdk.androidsdk}/libexec/android-sdk";
 in
 mkShell rec {
   hardeningDisable = [ "fortify" ];
@@ -49,6 +62,12 @@ mkShell rec {
     mold
     stdenv.cc.cc.lib # Skia's prebuilt binary links against libstdc++
 
+    #== Android
+    androidSdk.androidsdk
+    jdk17
+    gradle
+    cargo-ndk
+
     #= Runtime
     #== Wayland & Desktop
     wayland
@@ -69,6 +88,10 @@ mkShell rec {
     vulkan-validation-layers
     vulkan-tools
   ];
+
+  ANDROID_HOME = androidHome;
+  ANDROID_NDK_ROOT = "${androidHome}/ndk-bundle";
+  JAVA_HOME = pkgs.jdk17.home;
 
   LIBCLANG_PATH = "${pkgs.llvmPackages.libclang.lib}/lib";
   BINDGEN_EXTRA_CLANG_ARGS =

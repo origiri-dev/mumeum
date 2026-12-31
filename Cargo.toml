@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
   "apps/desktop",
+  "apps/mobile",
   "crates/fs",
   "crates/index",
   "crates/selection",
@@ -39,16 +40,29 @@ origiri-build = { git = "https://github.com/origiri-dev/origiri-frameworks.git" 
 origiri-config = { git = "https://github.com/origiri-dev/origiri-frameworks.git" }
 origiri-handles = { git = "https://github.com/origiri-dev/origiri-frameworks.git" }
 origiri-icons = { git = "https://github.com/origiri-dev/origiri-frameworks.git" }
+origiri-mobile = { git = "https://github.com/origiri-dev/origiri-frameworks.git" }
 origiri-panes = { git = "https://github.com/origiri-dev/origiri-frameworks.git" }
 origiri-settings = { git = "https://github.com/origiri-dev/origiri-frameworks.git" }
 origiri-shortcuts = { git = "https://github.com/origiri-dev/origiri-frameworks.git" }
-origiri-theme = { git = "https://github.com/origiri-dev/origiri-frameworks.git", features = ["system"] }
+origiri-theme = { git = "https://github.com/origiri-dev/origiri-frameworks.git" }
 origiri-viewport = { git = "https://github.com/origiri-dev/origiri-frameworks.git" }
+origiri-android = { git = "https://github.com/origiri-dev/origiri-frameworks.git" }
 origiri-windows = { git = "https://github.com/origiri-dev/origiri-frameworks.git", features = ["backdrop"] }
 origiri-workspace = { git = "https://github.com/origiri-dev/origiri-frameworks.git" }
 
+#= Tomet
+tomet-auth = { git = "https://github.com/tomet-lang/tomet-auth.git" }
+tomet-auth-android = { git = "https://github.com/tomet-lang/tomet-auth.git" }
+tomet-remote = { git = "https://github.com/tomet-lang/tomet-remote.git" }
+tomet-remote-webdav = { git = "https://github.com/tomet-lang/tomet-remote.git" }
+
 #= Crates.io
 anyhow = "1.0"
+ureq = { version = "3", default-features = false, features = [
+  "rustls",
+  "gzip",
+  "json",
+] }
 directories = "6.0"
 image = { version = "0.25", default-features = false, features = [
   "gif",
