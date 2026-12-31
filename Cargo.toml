@@ -1,0 +1,75 @@
+[workspace]
+resolver = "3"
+members = [
+  "apps/desktop",
+  "crates/fs",
+  "crates/selection",
+  "features/explorer",
+  "features/preview",
+  "features/properties",
+]
+default-members = ["apps/desktop"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license-file = "LICENSE"
+publish = false
+
+[workspace.dependencies]
+mumeum-explorer = { path = "features/explorer" }
+mumeum-fs = { path = "crates/fs" }
+mumeum-preview = { path = "features/preview" }
+mumeum-properties = { path = "features/properties" }
+mumeum-selection = { path = "crates/selection" }
+
+#= Origiri Frameworks
+origiri = { git = "https://github.com/origiri-dev/origiri-frameworks.git" }
+origiri-appearance = { git = "https://github.com/origiri-dev/origiri-frameworks.git", features = ["system", "winit"] }
+origiri-build = { git = "https://github.com/origiri-dev/origiri-frameworks.git" }
+origiri-config = { git = "https://github.com/origiri-dev/origiri-frameworks.git" }
+origiri-handles = { git = "https://github.com/origiri-dev/origiri-frameworks.git" }
+origiri-icons = { git = "https://github.com/origiri-dev/origiri-frameworks.git" }
+origiri-panes = { git = "https://github.com/origiri-dev/origiri-frameworks.git" }
+origiri-settings = { git = "https://github.com/origiri-dev/origiri-frameworks.git" }
+origiri-shortcuts = { git = "https://github.com/origiri-dev/origiri-frameworks.git" }
+origiri-theme = { git = "https://github.com/origiri-dev/origiri-frameworks.git", features = ["system"] }
+origiri-viewport = { git = "https://github.com/origiri-dev/origiri-frameworks.git" }
+origiri-windows = { git = "https://github.com/origiri-dev/origiri-frameworks.git" }
+origiri-workspace = { git = "https://github.com/origiri-dev/origiri-frameworks.git" }
+
+#= Crates.io
+anyhow = "1.0"
+directories = "6.0"
+image = { version = "0.25", default-features = false, features = [
+  "gif",
+  "jpeg",
+  "png",
+  "webp",
+] }
+mimalloc = { version = "0.1", default-features = false }
+notify = "8.2"
+rfd = "0.15"
+roxmltree = "0.21"
+i-slint-backend-winit = { version = "1.19", default-features = false, features = [
+  "wayland",
+] }
+slint = { version = "1.19", default-features = false, features = [
+  "backend-winit-wayland",
+  "compat-1-2",
+  "image-default-formats",
+  "renderer-skia",
+  "unstable-wgpu-30",
+  "unstable-winit-030",
+] }
+slint-build = "1.19"
+trash = "5.2"
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true

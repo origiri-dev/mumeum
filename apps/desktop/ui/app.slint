@@ -1,0 +1,73 @@
+import { Tokens, Ground } from "@origiri/tokens.slint";
+import { ActionButton, Bar, BarStart, BarEnd } from "@origiri/widgets.slint";
+import { ExplorerView, ExplorerState, ExplorerCrumb } from "@explorer/explorer_view.slint";
+import { PreviewView, PreviewState } from "@preview/preview_view.slint";
+import { PropertiesView, PropertiesState } from "@properties/properties_view.slint";
+
+export { Tokens, Ground, ExplorerState, ExplorerCrumb, PreviewState, PropertiesState }
+
+export component AppWindow inherits Window {
+    title: "Mumeum";
+    preferred-width: 1120px;
+    preferred-height: 720px;
+    background: Tokens.window-background;
+
+    in property <bool> dark-theme: true;
+    in-out property <string> root-path: "";
+    in-out property <bool> show-preview: true;
+
+    callback pick-folder();
+
+    VerticalLayout {
+        spacing: 0px;
+
+        Rectangle {
+            height: Tokens.target-min + Tokens.spacing-small;
+            background: Tokens.background;
+
+            Bar {
+                width: 100%;
+                height: 100%;
+
+                BarStart {
+                    ActionButton {
+                        text: "Open Folder...";
+                        clicked => { root.pick-folder(); }
+                    }
+
+                    Text {
+                        text: root.root-path;
+                        color: Tokens.on(Ground.background).text-secondary;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+
+                BarEnd {
+                    ActionButton {
+                        text: root.show-preview ? "Hide Preview" : "Show Preview";
+                        clicked => { root.show-preview = !root.show-preview; }
+                    }
+                }
+            }
+        }
+
+        HorizontalLayout {
+            vertical-stretch: 1;
+            spacing: 0px;
+
+            ExplorerView {
+                horizontal-stretch: 2;
+            }
+
+            if root.show-preview: Rectangle {
+                width: 1px;
+                background: Tokens.on(Ground.background).border;
+            }
+
+            if root.show-preview: PreviewView {
+                horizontal-stretch: 1;
+            }
+        }
+    }
+}

@@ -1,0 +1,113 @@
+import { Tokens, Ground } from "@origiri/tokens.slint";
+import { ActionButton, Chip, IoErrorBanner, ImageViewer, TextArea } from "@origiri/widgets.slint";
+
+// Pushed in and out by `apps/desktop` (same pattern as `VcsState`): one preview for the whole app.
+export global PreviewState {
+    in-out property <bool> has-file: false;
+    in-out property <string> file-name: "";
+    // "1920 × 1080 · 1.5 MB"
+    in-out property <string> info: "";
+    // "image" | "video"
+    in-out property <string> kind: "image";
+    in-out property <image> picture;
+    in-out property <bool> has-picture: false;
+    in-out property <bool> loading: false;
+    // "preview" | "memo"
+    in-out property <string> mode: "preview";
+    // The note attached to the file (two-way with the editor below).
+    in-out property <string> memo: "";
+    in-out property <string> error: "";
+
+    callback pick();
+    callback set-mode(string);
+    callback memo-edited(string);
+    callback dismiss-error();
+}
+
+export component PreviewView inherits Rectangle {
+    VerticalLayout {
+        padding: Tokens.spacing-small;
+        spacing: Tokens.spacing-small;
+
+        HorizontalLayout {
+            spacing: Tokens.spacing-small;
+            height: 28px;
+
+            ActionButton {
+                text: "Open...";
+                clicked => { PreviewState.pick(); }
+            }
+
+            HorizontalLayout {
+                spacing: 2px;
+                alignment: start;
+                Chip {
+                    text: "Preview";
+                    active: PreviewState.mode == "preview";
+                    clicked => { PreviewState.set-mode("preview"); }
+                }
+
+                Chip {
+                    text: "Notes";
+                    active: PreviewState.mode == "memo";
+                    clicked => { PreviewState.set-mode("memo"); }
+                }
+            }
+        }
+
+        // Which file, and what is known about it.
+        HorizontalLayout {
+            spacing: Tokens.spacing-medium;
+            height: 20px;
+            Text {
+                text: PreviewState.file-name;
+                color: Tokens.text-primary;
+                font-weight: 700;
+                overflow: elide;
+                vertical-alignment: center;
+            }
+
+            Text {
+                horizontal-stretch: 0;
+                text: PreviewState.loading ? "Loading..." : PreviewState.info;
+                color: Tokens.on(Ground.background).text-secondary;
+                font-size: Tokens.font-size-small;
+                vertical-alignment: center;
+            }
+        }
+
+        IoErrorBanner {
+            message: PreviewState.error;
+            dismissed => { PreviewState.dismiss-error(); }
+        }
+
+        if !PreviewState.has-file: Text {
+            text: "Open an image or video to preview it here.";
+            color: Tokens.on(Ground.background).text-secondary;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            vertical-stretch: 1;
+        }
+
+        if PreviewState.has-file && PreviewState.kind == "video": Text {
+            text: "Video playback is not yet supported (notes can be edited).";
+            color: Tokens.on(Ground.background).text-secondary;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            vertical-stretch: 3;
+        }
+
+        if PreviewState.has-file && PreviewState.kind == "image": ImageViewer {
+            vertical-stretch: 3;
+            source: PreviewState.picture;
+        }
+
+        // The note: below the picture, so the two can be seen together.
+        if PreviewState.has-file && PreviewState.mode == "memo": TextArea {
+            vertical-stretch: 2;
+            wrap: word-wrap;
+            text <=> PreviewState.memo;
+            edited(t) => { PreviewState.memo-edited(t); }
+        }
+    }
+}

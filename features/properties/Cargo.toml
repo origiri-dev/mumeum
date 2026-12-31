@@ -1,0 +1,13 @@
+[package]
+name = "mumeum-properties"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+readme = "README.md"
+# Exposes `ui/` to the app's Slint build as `DEP_WAPPA_VCS_UI_DIR` (see wappa-statusbar).
+links = "mumeum_properties"
+build = "build.rs"
+
+[dependencies]
+origiri-panes = { workspace = true }

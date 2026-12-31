@@ -1,0 +1,16 @@
+[package]
+name = "mumeum-fs"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+notify = { workspace = true }
+
+# System trash integration is desktop-only; mobile OSes (Android, iOS) lack system trash APIs.
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+trash = { workspace = true }
+
+[dev-dependencies]
+tempfile = "3"

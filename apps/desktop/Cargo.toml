@@ -1,0 +1,32 @@
+[package]
+name = "mumeum"
+version.workspace = true
+edition.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "mumeum"
+path = "src/main.rs"
+
+[dependencies]
+mumeum-explorer = { workspace = true }
+mumeum-fs = { workspace = true }
+mumeum-preview = { workspace = true }
+mumeum-properties = { workspace = true }
+mumeum-selection = { workspace = true }
+
+#= Origiri
+origiri-appearance = { workspace = true }
+origiri-config = { workspace = true }
+origiri-theme = { workspace = true }
+
+#= Crates.io
+image = { workspace = true }
+rfd = { workspace = true }
+slint = { workspace = true }
+i-slint-backend-winit = { workspace = true }
+
+[build-dependencies]
+origiri-build = { workspace = true }
+slint-build = { workspace = true }

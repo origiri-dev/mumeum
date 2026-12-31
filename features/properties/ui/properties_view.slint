@@ -1,0 +1,94 @@
+import { ListView } from "std-widgets.slint";
+import { Tokens, Ground } from "@origiri/tokens.slint";
+import { PropertyRow, TabBar } from "@origiri/widgets.slint";
+
+export struct WorkspaceRowView {
+    depth: int,
+    label: string,
+    active: bool,
+}
+
+// Pushed in by `apps/desktop` (same pattern as `VcsState`). Read-only.
+export global PropertiesState {
+    // 0: the workspace outline, 1: the target pane.
+    in-out property <int> tab: 0;
+    in-out property <[WorkspaceRowView]> rows: [];
+    in-out property <bool> has-target: false;
+    in-out property <string> target-title: "";
+    in-out property <string> target-view-type: "";
+    in-out property <string> target-id: "";
+    in-out property <string> target-group: "";
+}
+
+component Field inherits PropertyRow {
+    in property <string> name;
+    in property <string> value;
+
+    label: root.name;
+
+    Text {
+        text: root.value;
+        color: Tokens.text-primary;
+        overflow: elide;
+        vertical-alignment: center;
+    }
+}
+
+export component PropertiesView inherits Rectangle {
+    VerticalLayout {
+        padding: Tokens.spacing-small;
+        spacing: Tokens.spacing-small;
+
+        TabBar {
+            tabs: [
+                { id: "workspace", title: "ワークスペース" },
+                { id: "pane", title: "ペイン" },
+            ];
+            current-index: PropertiesState.tab;
+            tab-selected(i, _id) => { PropertiesState.tab = i; }
+        }
+
+        if PropertiesState.tab == 0: ListView {
+            vertical-stretch: 1;
+            for row in PropertiesState.rows: Rectangle {
+                height: 22px;
+                background: row.active ? Tokens.on(Ground.surface).selected : transparent;
+                border-radius: Tokens.corner-radius;
+
+                Text {
+                    x: 6px + row.depth * 16px;
+                    text: row.label;
+                    color: Tokens.text-primary;
+                    font-size: Tokens.font-size-small;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        if PropertiesState.tab == 1: VerticalLayout {
+            vertical-stretch: 1;
+            alignment: start;
+
+            if !PropertiesState.has-target: Text {
+                text: "ほかのペインを選ぶと、その内容がここに出ます";
+                color: Tokens.on(Ground.background).text-secondary;
+            }
+            if PropertiesState.has-target: Field {
+                name: "タイトル";
+                value: PropertiesState.target-title;
+            }
+            if PropertiesState.has-target: Field {
+                name: "ビュー種別";
+                value: PropertiesState.target-view-type;
+            }
+            if PropertiesState.has-target: Field {
+                name: "ID";
+                value: PropertiesState.target-id;
+            }
+            if PropertiesState.has-target && PropertiesState.target-group != "": Field {
+                name: "所属グループ";
+                value: PropertiesState.target-group;
+            }
+        }
+    }
+}
