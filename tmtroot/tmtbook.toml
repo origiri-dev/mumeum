@@ -1,0 +1,8 @@
+[book]
+title = "Mumeum docs"
+lang = "en"
+dest = "dist"
+
+[build]
+base = "/mumeum"
+kinds = ["*", "!config", "!index"]
