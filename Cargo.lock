@@ -3353,15 +3353,15 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "image",
+ "jni 0.22.5",
  "mumeum-collections",
  "mumeum-explorer",
- "mumeum-fs",
  "mumeum-index",
  "mumeum-preview",
- "mumeum-properties",
- "mumeum-selection",
+ "origiri",
  "origiri-android",
  "origiri-build",
+ "origiri-diag",
  "origiri-icons",
  "origiri-mobile",
  "origiri-theme",
@@ -4072,7 +4072,7 @@ version = "0.1.0"
 [[package]]
 name = "origiri-android"
 version = "0.1.0"
-source = "git+https://github.com/origiri-dev/origiri-frameworks.git#97836ae0bfcb60c8f6f933d5d239c4f42e5b8c82"
+source = "git+https://github.com/origiri-dev/origiri-frameworks.git#e6763e872309e643c327758a9012d416427105af"
 dependencies = [
  "jni 0.22.5",
  "log",
@@ -4082,7 +4082,7 @@ dependencies = [
 [[package]]
 name = "origiri-appearance"
 version = "0.1.0"
-source = "git+https://github.com/origiri-dev/origiri-frameworks.git#97836ae0bfcb60c8f6f933d5d239c4f42e5b8c82"
+source = "git+https://github.com/origiri-dev/origiri-frameworks.git#e6763e872309e643c327758a9012d416427105af"
 dependencies = [
  "origiri",
  "origiri-theme",
@@ -4093,7 +4093,7 @@ dependencies = [
 [[package]]
 name = "origiri-build"
 version = "0.1.0"
-source = "git+https://github.com/origiri-dev/origiri-frameworks.git#97836ae0bfcb60c8f6f933d5d239c4f42e5b8c82"
+source = "git+https://github.com/origiri-dev/origiri-frameworks.git#e6763e872309e643c327758a9012d416427105af"
 dependencies = [
  "origiri",
  "origiri-icons",
@@ -4103,13 +4103,22 @@ dependencies = [
 [[package]]
 name = "origiri-config"
 version = "0.1.0"
-source = "git+https://github.com/origiri-dev/origiri-frameworks.git#97836ae0bfcb60c8f6f933d5d239c4f42e5b8c82"
+source = "git+https://github.com/origiri-dev/origiri-frameworks.git#e6763e872309e643c327758a9012d416427105af"
 dependencies = [
  "directories",
  "serde",
  "serde_json",
  "serde_yaml",
  "toml 0.8.23",
+]
+
+[[package]]
+name = "origiri-diag"
+version = "0.1.0"
+source = "git+https://github.com/origiri-dev/origiri-frameworks.git#e6763e872309e643c327758a9012d416427105af"
+dependencies = [
+ "serde_json",
+ "slint",
 ]
 
 [[package]]
@@ -4122,7 +4131,7 @@ dependencies = [
 [[package]]
 name = "origiri-mobile"
 version = "0.1.0"
-source = "git+https://github.com/origiri-dev/origiri-frameworks.git#97836ae0bfcb60c8f6f933d5d239c4f42e5b8c82"
+source = "git+https://github.com/origiri-dev/origiri-frameworks.git#e6763e872309e643c327758a9012d416427105af"
 
 [[package]]
 name = "origiri-panes"
@@ -4143,7 +4152,7 @@ dependencies = [
 [[package]]
 name = "origiri-shortcuts"
 version = "0.1.0"
-source = "git+https://github.com/origiri-dev/origiri-frameworks.git#97836ae0bfcb60c8f6f933d5d239c4f42e5b8c82"
+source = "git+https://github.com/origiri-dev/origiri-frameworks.git#e6763e872309e643c327758a9012d416427105af"
 dependencies = [
  "serde",
  "serde_json",
@@ -4170,7 +4179,7 @@ dependencies = [
 [[package]]
 name = "origiri-windows"
 version = "0.1.0"
-source = "git+https://github.com/origiri-dev/origiri-frameworks.git#97836ae0bfcb60c8f6f933d5d239c4f42e5b8c82"
+source = "git+https://github.com/origiri-dev/origiri-frameworks.git#e6763e872309e643c327758a9012d416427105af"
 dependencies = [
  "raw-window-handle",
  "windows-sys 0.61.2",
@@ -4179,7 +4188,7 @@ dependencies = [
 [[package]]
 name = "origiri-workspace"
 version = "0.1.0"
-source = "git+https://github.com/origiri-dev/origiri-frameworks.git#97836ae0bfcb60c8f6f933d5d239c4f42e5b8c82"
+source = "git+https://github.com/origiri-dev/origiri-frameworks.git#e6763e872309e643c327758a9012d416427105af"
 dependencies = [
  "origiri",
  "origiri-panes",

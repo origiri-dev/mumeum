@@ -10,14 +10,21 @@ import {
     Card,
     ConfirmDialog,
     Divider,
+    EmptyState,
     Fab,
     LabeledField,
+    LayoutMasonry,
+    LongPressRippleArea,
+    MasonryPlacement,
     PillButton,
     ScrollView,
     Section,
     SegmentedControl,
+    SelectionBar,
     SettingHeader,
     SettingsPage,
+    SheetDragArea,
+    Snackbar,
     TextField,
     TextInputDialog,
     TopBar,
@@ -35,21 +42,32 @@ export struct MobileEntry {
     rating: int,
     thumbnail: image,
     has-thumbnail: bool,
+    selected: bool,
+    aspect-ratio: float,
 }
 
 component MediaListRow inherits Rectangle {
     in property <MobileEntry> entry;
+    in property <bool> long-press-enabled: false;
     callback clicked();
     callback long-pressed();
 
     vertical-stretch: 0;
     height: 64px * Metrics.ui-scale;
-    background: touch.pressed ? Colors.on(Ground.background).hover : transparent;
 
-    HorizontalLayout {
-        padding-left: Metrics.gutter;
-        padding-right: Metrics.gutter;
-        spacing: Metrics.spacing-md;
+    LongPressRippleArea {
+        width: 100%;
+        height: 100%;
+        long-press-enabled: root.long-press-enabled;
+        base-background: root.entry.selected ? Colors.primary-container : transparent;
+        pressed-background: Colors.on(Ground.background).hover;
+        clicked => { root.clicked(); }
+        long-pressed => { root.long-pressed(); }
+
+        HorizontalLayout {
+            padding-left: Metrics.gutter;
+            padding-right: Metrics.gutter;
+            spacing: Metrics.spacing-md;
 
         VerticalLayout {
             alignment: center;
@@ -58,19 +76,19 @@ component MediaListRow inherits Rectangle {
                 width: 44px * Metrics.ui-scale;
                 height: 44px * Metrics.ui-scale;
                 border-radius: Metrics.radius-sm;
-                border-width: Metrics.border-width;
-                border-color: Colors.on(Ground.background).border;
                 background: Colors.surface-elevated;
                 clip: true;
 
-                if root.entry.has-thumbnail: Image {
+                Image {
+                    visible: root.entry.has-thumbnail;
                     width: 100%;
                     height: 100%;
                     source: root.entry.thumbnail;
                     image-fit: cover;
                 }
 
-                if !root.entry.has-thumbnail: Icon {
+                Icon {
+                    visible: !root.entry.has-thumbnail;
                     x: round((parent.width - self.width) / 2 / 1px) * 1px;
                     y: round((parent.height - self.height) / 2 / 1px) * 1px;
                     width: Metrics.icon-md;
@@ -126,38 +144,63 @@ component MediaListRow inherits Rectangle {
             }
         }
 
-        if root.entry.is-dir: VerticalLayout {
-            alignment: center;
-            Icon {
-                source: TablerIcons.chevron-right;
-                width: Metrics.icon-sm;
-                height: Metrics.icon-sm;
-                colorize: Colors.on(Ground.background).text-secondary;
+            if root.entry.is-dir && !root.entry.selected: VerticalLayout {
+                alignment: center;
+                Icon {
+                    source: TablerIcons.chevron-right;
+                    width: Metrics.icon-sm;
+                    height: Metrics.icon-sm;
+                    colorize: Colors.on(Ground.background).text-secondary;
+                }
+            }
+
+            if root.entry.selected: VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 22px * Metrics.ui-scale;
+                    height: 22px * Metrics.ui-scale;
+                    border-radius: 11px * Metrics.ui-scale;
+                    background: Colors.primary;
+                    Icon {
+                        x: (parent.width - self.width) / 2;
+                        y: (parent.height - self.height) / 2;
+                        width: 14px * Metrics.ui-scale;
+                        height: 14px * Metrics.ui-scale;
+                        source: TablerIcons.check;
+                        colorize: Colors.on-primary;
+                    }
+                }
             }
         }
-    }
-
-    touch := TouchArea {
-        clicked => { root.clicked(); }
     }
 }
 
 component MediaGridCell inherits Rectangle {
     in property <MobileEntry> entry;
+    in property <bool> long-press-enabled: false;
     callback clicked();
+    callback long-pressed();
 
     horizontal-stretch: 1;
     min-width: 0px;
     height: 124px * Metrics.ui-scale;
     border-radius: Metrics.radius-md;
-    border-width: Metrics.border-width;
-    border-color: Colors.on(Ground.raised).border;
-    background: touch.pressed ? Colors.on(Ground.raised).hover : Colors.surface-elevated;
-    clip: true;
+    border-width: root.entry.selected ? 2px : 0px;
+    border-color: Colors.primary;
 
-    VerticalLayout {
-        padding: Metrics.spacing-xs;
-        spacing: Metrics.spacing-xs;
+    LongPressRippleArea {
+        width: 100%;
+        height: 100%;
+        border-radius: root.border-radius;
+        long-press-enabled: root.long-press-enabled;
+        base-background: root.entry.selected ? Colors.primary-container : Colors.surface-elevated;
+        pressed-background: Colors.on(Ground.raised).hover;
+        clicked => { root.clicked(); }
+        long-pressed => { root.long-pressed(); }
+
+        VerticalLayout {
+            padding: Metrics.spacing-xs;
+            spacing: Metrics.spacing-xs;
 
         Rectangle {
             vertical-stretch: 1;
@@ -166,14 +209,16 @@ component MediaGridCell inherits Rectangle {
             background: Colors.on(Ground.raised).entry;
             clip: true;
 
-            if root.entry.has-thumbnail: Image {
+            Image {
+                visible: root.entry.has-thumbnail;
                 width: 100%;
                 height: 100%;
                 source: root.entry.thumbnail;
                 image-fit: cover;
             }
 
-            if !root.entry.has-thumbnail: Icon {
+            Icon {
+                visible: !root.entry.has-thumbnail;
                 x: round((parent.width - self.width) / 2 / 1px) * 1px;
                 y: round((parent.height - self.height) / 2 / 1px) * 1px;
                 width: Metrics.icon-lg;
@@ -207,10 +252,19 @@ component MediaGridCell inherits Rectangle {
             if !root.entry.is-dir && !root.entry.cached: Rectangle {
                 x: parent.width - self.width - Metrics.spacing-xs;
                 y: Metrics.spacing-xs;
-                width: Metrics.spacing-sm;
-                height: Metrics.spacing-sm;
+                width: 22px * Metrics.ui-scale;
+                height: 22px * Metrics.ui-scale;
                 border-radius: self.width / 2;
-                background: Colors.warning;
+                background: #00000099;
+
+                Icon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: 13px * Metrics.ui-scale;
+                    height: 13px * Metrics.ui-scale;
+                    source: TablerIcons.cloud-download;
+                    colorize: #ffffff;
+                }
             }
         }
 
@@ -219,55 +273,101 @@ component MediaGridCell inherits Rectangle {
             text: root.entry.name;
             font-size: Metrics.font-sm;
             font-weight: root.entry.is-dir ? 600 : 400;
-            color: Colors.foreground;
+            color: root.entry.selected ? Colors.primary : Colors.foreground;
             horizontal-alignment: center;
             overflow: elide;
         }
     }
 
-    touch := TouchArea {
-        clicked => { root.clicked(); }
+    if root.entry.selected: Rectangle {
+        x: parent.width - self.width - Metrics.spacing-xs;
+        y: Metrics.spacing-xs;
+        width: 20px * Metrics.ui-scale;
+        height: 20px * Metrics.ui-scale;
+        border-radius: 10px * Metrics.ui-scale;
+        background: Colors.primary;
+
+        Icon {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: 12px * Metrics.ui-scale;
+            height: 12px * Metrics.ui-scale;
+            source: TablerIcons.check;
+            colorize: Colors.on-primary;
+        }
+    }
     }
 }
 
 component VirtualMediaList inherits Rectangle {
     in property <[MobileEntry]> items: [];
-    in property <bool> grid-mode: true;
+    in property <int> view-mode: 2; // 0: List, 1: Grid, 2: Masonry
+    in property <bool> long-press-enabled: false;
     in property <int> tab-id: 0;
+    in property <[MasonryPlacement]> masonry-placements: [];
+    in property <length> masonry-total-height: 0px;
     callback item-clicked(int);
+    callback item-long-pressed(int);
     callback visible-range(int, int, int);
+    callback masonry-layout-requested(int, length, length);
+    callback masonry-viewport-changed(int, length, length);
 
     property <length> list-row-h: 64px * Metrics.ui-scale;
     property <length> grid-row-h: 132px * Metrics.ui-scale;
-    property <length> active-row-h: root.grid-mode ? root.grid-row-h : root.list-row-h;
-    property <int> row-count: root.grid-mode ? ceil(root.items.length / 3) : root.items.length;
-    property <int> cols: root.grid-mode ? 3 : 1;
+    property <bool> is-grid: root.view-mode == 1;
+    property <length> active-row-h: root.is-grid ? root.grid-row-h : root.list-row-h;
+    property <int> row-count: root.is-grid ? ceil(root.items.length / 3) : root.items.length;
+    property <int> cols: root.is-grid ? 3 : 1;
 
-    property <int> first-row: max(0, floor(-lv.content-y / max(1px, root.active-row-h)));
-    property <int> last-row: max(0, ceil((-lv.content-y + lv.height) / max(1px, root.active-row-h))) + 1;
+    property <length> lv-content-y: 0px;
+    property <length> lv-height: 600px;
+    property <int> first-row: max(0, floor(-root.lv-content-y / max(1px, root.active-row-h)));
+    property <int> last-row: max(0, ceil((-root.lv-content-y + root.lv-height) / max(1px, root.active-row-h))) + 1;
     property <int> first-visible: root.first-row * root.cols;
     property <int> last-visible: (root.last-row + 1) * root.cols;
 
-    changed first-visible => { root.visible-range(root.tab-id, root.first-visible, root.last-visible); }
-    changed last-visible => { root.visible-range(root.tab-id, root.first-visible, root.last-visible); }
-    init => { root.visible-range(root.tab-id, root.first-visible, root.last-visible); }
+    changed first-visible => {
+        if (root.view-mode != 2) {
+            root.visible-range(root.tab-id, root.first-visible, root.last-visible);
+        }
+    }
+    changed last-visible => {
+        if (root.view-mode != 2) {
+            root.visible-range(root.tab-id, root.first-visible, root.last-visible);
+        }
+    }
+    changed view-mode => {
+        if (root.view-mode != 2) {
+            root.visible-range(root.tab-id, root.first-visible, root.last-visible);
+        }
+    }
+    init => {
+        if (root.view-mode != 2) {
+            root.visible-range(root.tab-id, root.first-visible, root.last-visible);
+        }
+    }
 
-    lv := ListView {
+    if root.view-mode != 2: ListView {
         width: 100%;
         height: 100%;
         vertical-scrollbar-policy: ScrollBarPolicy.always-off;
+        changed content-y => { root.lv-content-y = self.content-y; }
+        changed height => { root.lv-height = self.height; }
+        init => { root.lv-height = self.height; }
 
         for r in root.row-count: Rectangle {
             height: root.active-row-h;
 
-            if !root.grid-mode && r < root.items.length: MediaListRow {
+            if root.view-mode == 0 && r < root.items.length: MediaListRow {
                 width: 100%;
                 height: 100%;
                 entry: root.items[r];
+                long-press-enabled: root.long-press-enabled;
                 clicked => { root.item-clicked(r); }
+                long-pressed => { root.item-long-pressed(r); }
             }
 
-            if root.grid-mode: HorizontalLayout {
+            if root.view-mode == 1: HorizontalLayout {
                 padding-left: Metrics.spacing-md;
                 padding-right: Metrics.spacing-md;
                 padding-top: Metrics.spacing-xs;
@@ -282,9 +382,36 @@ component VirtualMediaList inherits Rectangle {
                         width: 100%;
                         height: 100%;
                         entry: root.items[r * 3 + c];
+                        long-press-enabled: root.long-press-enabled;
                         clicked => { root.item-clicked(r * 3 + c); }
+                        long-pressed => { root.item-long-pressed(r * 3 + c); }
                     }
                 }
+            }
+        }
+    }
+
+    if root.view-mode == 2: LayoutMasonry {
+        width: 100%;
+        height: 100%;
+        total-height: root.masonry-total-height;
+        layout-requested(w, col-w) => { root.masonry-layout-requested(root.tab-id, w, col-w); }
+        viewport-changed(top, h) => { root.masonry-viewport-changed(root.tab-id, top, h); }
+
+        for p in root.masonry-placements: Rectangle {
+            visible: p.index >= 0;
+            x: p.x;
+            y: p.y;
+            width: p.width;
+            height: p.height;
+
+            if p.index >= 0 && p.index < root.items.length: MediaGridCell {
+                width: 100%;
+                height: 100%;
+                entry: root.items[p.index];
+                long-press-enabled: root.long-press-enabled;
+                clicked => { root.item-clicked(p.index); }
+                long-pressed => { root.item-long-pressed(p.index); }
             }
         }
     }
@@ -297,17 +424,24 @@ export component AppWindow inherits Window {
     background: Colors.page-background;
 
     in property <string> current-path: "";
+    in property <string> current-folder-name: "";
     in property <string> source-label: "Local";
+    in property <bool> is-remote-mode: false;
     in property <bool> can-go-up: false;
     in property <bool> loading: false;
-    in-out property <bool> grid-mode: true;
+    in-out property <int> view-mode: 2;
+    in-out property <int> sort-mode: 0;
     in property <[MobileEntry]> entries;
     in property <[MobileEntry]> collection-entries;
+    in property <[MasonryPlacement]> masonry-placements: [];
+    in property <length> masonry-total-height: 0px;
+    in property <[MasonryPlacement]> collection-masonry-placements: [];
+    in property <length> collection-masonry-total-height: 0px;
     in property <string> collection-count-text: "0 items";
     in-out property <int> active-tab: 0;
     in-out property <int> collection-filter: 0;
     in-out property <string> collection-query: "";
-    in property <string> status-message: "";
+    in-out property <string> status-message: "";
     in property <string> cache-size-text: "0 B";
     in-out property <int> ui-scale-index: 1;
     in-out property <int> theme-mode-index: 0;
@@ -335,6 +469,15 @@ export component AppWindow inherits Window {
     in property <bool> preview-is-image: false;
     in property <image> preview-image;
     in-out property <string> preview-text: "";
+    in-out property <bool> preview-dirty: false;
+    in-out property <float> zoom-scale: 1.0;
+    in-out property <float> zoom-base: 1.0;
+    in-out property <length> pan-x: 0px;
+    in-out property <length> pan-y: 0px;
+    in-out property <length> pan-start-x: 0px;
+    in-out property <length> pan-start-y: 0px;
+    in property <bool> can-preview-prev: false;
+    in property <bool> can-preview-next: false;
 
     in-out property <string> webdav-url: "";
     in-out property <string> webdav-user: "";
@@ -343,16 +486,51 @@ export component AppWindow inherits Window {
 
     in-out property <bool> new-file-open: false;
     in-out property <string> new-file-draft: "";
+    in-out property <bool> new-folder-open: false;
+    in-out property <string> new-folder-draft: "";
+    in-out property <bool> fab-menu-open: false;
     in-out property <bool> action-sheet-open: false;
     in property <string> action-sheet-title: "";
     in-out property <bool> confirm-delete-open: false;
+    in-out property <bool> confirm-discard-preview-open: false;
+    in-out property <length> preview-drag-y: 0px;
+    in property <int> selection-count: 0;
+    in-out property <bool> confirm-bulk-delete-open: false;
+    in property <[string]> collection-tags: [];
+    in-out property <string> active-collection-tag: "";
+    in-out property <bool> new-collection-open: false;
+    in-out property <string> new-collection-draft: "";
+    in-out property <bool> collection-picker-open: false;
+    in-out property <bool> collection-item-sheet-open: false;
+    in property <string> collection-item-sheet-title: "";
+    in property <string> local-root-path: "";
+    in property <bool> has-all-files-access: true;
 
     callback toggle-source();
+    callback view-mode-changed(int);
+    callback sort-mode-changed(int);
+    callback prefetch-current-dir();
+    callback masonry-layout-requested(int, length, length);
+    callback masonry-viewport-changed(int, length, length);
+    callback create-folder(string);
     callback tab-selected(int);
     callback go-up();
     callback refresh-dir();
     callback select-entry(int);
+    callback toggle-selection(int);
+    callback select-all-entries();
+    callback clear-selection();
+    callback confirm-delete-selected();
+    callback favorite-selected();
+    callback select-collection-tag(string);
+    callback create-collection(string);
+    callback add-selected-to-collection(string);
+    callback open-collection-actions(int);
+    callback remove-from-active-collection();
     callback long-press-entry(string, string);
+    callback pick-local-folder();
+    callback request-storage-access();
+    callback reset-local-folder();
     callback open-collection-index(int);
     callback collection-filter-changed(int);
     callback collection-query-changed(string);
@@ -362,12 +540,28 @@ export component AppWindow inherits Window {
     callback save-preview-text(string);
     callback reload-preview();
     callback close-preview();
+    callback preview-prev();
+    callback preview-next();
     callback create-file(string);
     callback confirm-delete-entry();
     callback connect-webdav(string, string, string);
     callback disconnect-webdav();
     callback clear-cache();
+    callback perf-start();
+    callback perf-stop();
+    callback perf-share();
+    in property <bool> perf-recording: false;
+    in property <bool> perf-has-data: false;
+    in property <string> perf-summary: "";
     callback appearance-changed(int, int, string, bool, int);
+
+    Timer {
+        interval: 3200ms;
+        running: root.status-message != "";
+        triggered => {
+            root.status-message = "";
+        }
+    }
 
     if !root.preview-open: Rectangle {
         width: 100%;
@@ -386,17 +580,29 @@ export component AppWindow inherits Window {
                     clicked => { root.go-up(); }
                 }
 
-                Text {
+                VerticalLayout {
                     horizontal-stretch: 1;
-                    min-width: 0px;
-                    text: root.active-tab == 0
-                        ? root.current-path
-                        : (root.active-tab == 1 ? @tr("Collections") : @tr("Remote & Cache"));
-                    font-size: Metrics.font-subtitle;
-                    font-weight: 600;
-                    color: Colors.foreground;
-                    vertical-alignment: center;
-                    overflow: elide;
+                    alignment: center;
+
+                    Text {
+                        min-width: 0px;
+                        text: root.active-tab == 0
+                            ? (root.current-folder-name != "" ? root.current-folder-name : root.current-path)
+                            : (root.active-tab == 1 ? @tr("Collections")
+                                : (root.active-tab == 2 ? @tr("Remote") : @tr("Settings")));
+                        font-size: Metrics.font-subtitle;
+                        font-weight: 600;
+                        color: Colors.foreground;
+                        overflow: elide;
+                    }
+
+                    if root.active-tab == 0 && root.current-path != "" && root.current-path != root.current-folder-name: Text {
+                        min-width: 0px;
+                        text: root.current-path;
+                        font-size: Metrics.font-caption;
+                        color: Colors.on(Ground.surface).text-secondary;
+                        overflow: elide;
+                    }
                 }
 
                 BubbleChip {
@@ -406,11 +612,16 @@ export component AppWindow inherits Window {
                     clicked => { root.toggle-source(); }
                 }
 
-                if root.active-tab != 2: BubbleButton {
+                if root.active-tab == 0 || root.active-tab == 1: BubbleButton {
                     ground: Ground.surface;
-                    icon: root.grid-mode ? TablerIcons.list : TablerIcons.layout-grid;
-                    accessible-label: @tr("Toggle Grid");
-                    clicked => { root.grid-mode = !root.grid-mode; }
+                    icon: root.view-mode == 0
+                        ? TablerIcons.list
+                        : (root.view-mode == 1 ? TablerIcons.layout-grid : TablerIcons.layout-collage);
+                    accessible-label: @tr("Switch View Mode");
+                    clicked => {
+                        root.view-mode = Math.mod(root.view-mode + 1, 3);
+                        root.view-mode-changed(root.view-mode);
+                    }
                 }
 
                 BubbleButton {
@@ -422,30 +633,81 @@ export component AppWindow inherits Window {
                 }
             }
 
-            if root.status-message != "": Rectangle {
-                vertical-stretch: 0;
-                height: Metrics.spacing-3xl;
-                background: Colors.on(Ground.background).accent-soft;
-
-                Text {
-                    x: Metrics.gutter;
-                    width: parent.width - Metrics.gutter * 2;
-                    height: 100%;
-                    text: root.status-message;
-                    font-size: Metrics.font-sm;
-                    color: Colors.foreground;
-                    vertical-alignment: center;
-                    overflow: elide;
-                }
-            }
-
-            if root.active-tab == 0: VirtualMediaList {
+            if root.active-tab == 0: VerticalLayout {
                 vertical-stretch: 1;
-                items: root.entries;
-                grid-mode: root.grid-mode;
-                tab-id: 0;
-                item-clicked(idx) => { root.select-entry(idx); }
-                visible-range(t, first, last) => { root.request-visible-thumbs(t, first, last); }
+
+                HorizontalLayout {
+                    vertical-stretch: 0;
+                    padding-left: Metrics.gutter;
+                    padding-right: Metrics.gutter;
+                    padding-top: Metrics.spacing-xs;
+                    padding-bottom: Metrics.spacing-xs;
+                    spacing: Metrics.spacing-xs;
+
+                    BubbleChip {
+                        ground: Ground.background;
+                        icon: TablerIcons.arrows-sort;
+                        text: root.sort-mode == 0 ? @tr("Name") : @tr("Kind");
+                        clicked => {
+                            root.sort-mode = Math.mod(root.sort-mode + 1, 2);
+                            root.sort-mode-changed(root.sort-mode);
+                        }
+                    }
+
+                    Rectangle { horizontal-stretch: 1; }
+
+                    if root.is-remote-mode: BubbleChip {
+                        ground: Ground.background;
+                        icon: TablerIcons.cloud-download;
+                        text: @tr("Cache Folder");
+                        clicked => { root.prefetch-current-dir(); }
+                    }
+                }
+
+                // The swipe-right "go up" gesture lives in a thin left-edge strip overlaid on the
+                // list. Wrapping the whole list made it compete with the vertical Flickable and
+                // delayed/stole scroll gestures.
+                Rectangle {
+                    vertical-stretch: 1;
+
+                    if root.entries.length == 0: EmptyState {
+                        width: 100%;
+                        height: 100%;
+                        icon: root.is-remote-mode ? TablerIcons.cloud-off : TablerIcons.folder-open;
+                        title: root.is-remote-mode ? @tr("Empty remote folder") : @tr("Empty folder");
+                        description: @tr("Tap + to create a file or folder.");
+                    }
+
+                    if root.entries.length > 0: VirtualMediaList {
+                        width: 100%;
+                        height: 100%;
+                        items: root.entries;
+                        view-mode: root.view-mode;
+                        long-press-enabled: true;
+                        tab-id: 0;
+                        masonry-placements: root.masonry-placements;
+                        masonry-total-height: root.masonry-total-height;
+                        item-clicked(idx) => { root.select-entry(idx); }
+                        item-long-pressed(idx) => { root.toggle-selection(idx); }
+                        visible-range(t, first, last) => { root.request-visible-thumbs(t, first, last); }
+                        masonry-layout-requested(t, w, cw) => { root.masonry-layout-requested(t, w, cw); }
+                        masonry-viewport-changed(t, top, h) => { root.masonry-viewport-changed(t, top, h); }
+                    }
+
+                    SwipeGestureHandler {
+                        x: 0px;
+                        y: 0px;
+                        width: 24px;
+                        height: 100%;
+                        enabled: root.can-go-up;
+                        handle-swipe-right: root.can-go-up;
+                        swiped => {
+                            if (self.current-position.x - self.pressed-position.x > 56px && root.can-go-up) {
+                                root.go-up();
+                            }
+                        }
+                    }
+                }
             }
 
             if root.active-tab == 1: VerticalLayout {
@@ -498,17 +760,78 @@ export component AppWindow inherits Window {
                     }
                 }
 
+                Flickable {
+                    vertical-stretch: 0;
+                    height: Metrics.touch + Metrics.spacing-xs;
+                    content-width: tag-row.preferred-width;
+
+                    tag-row := HorizontalLayout {
+                        padding-left: Metrics.gutter;
+                        padding-right: Metrics.gutter;
+                        spacing: Metrics.spacing-xs;
+                        alignment: start;
+
+                        BubbleChip {
+                            ground: Ground.background;
+                            icon: root.active-collection-tag == "" ? TablerIcons.check : TablerIcons.folder;
+                            text: @tr("All");
+                            selected: root.active-collection-tag == "";
+                            clicked => {
+                                root.active-collection-tag = "";
+                                root.select-collection-tag("");
+                            }
+                        }
+
+                        for tag in root.collection-tags: BubbleChip {
+                            ground: Ground.background;
+                            icon: root.active-collection-tag == tag ? TablerIcons.check : TablerIcons.tag;
+                            text: tag;
+                            selected: root.active-collection-tag == tag;
+                            clicked => {
+                                root.active-collection-tag = tag;
+                                root.select-collection-tag(tag);
+                            }
+                        }
+
+                        BubbleChip {
+                            ground: Ground.background;
+                            icon: TablerIcons.plus;
+                            text: @tr("New");
+                            tint: Colors.primary;
+                            clicked => {
+                                root.new-collection-draft = "";
+                                root.new-collection-open = true;
+                            }
+                        }
+                    }
+                }
+
                 Divider {
                     ground: Ground.background;
                 }
 
-                VirtualMediaList {
+                if root.collection-entries.length == 0: EmptyState {
+                    vertical-stretch: 1;
+                    icon: TablerIcons.photo-off;
+                    title: @tr("No items in collection");
+                    description: @tr("Scan local storage or tag items from the Files tab.");
+                    action-text: @tr("Scan Local Folder");
+                    action-clicked => { root.scan-collections(); }
+                }
+
+                if root.collection-entries.length > 0: VirtualMediaList {
                     vertical-stretch: 1;
                     items: root.collection-entries;
-                    grid-mode: root.grid-mode;
+                    view-mode: root.view-mode;
+                    long-press-enabled: true;
                     tab-id: 1;
+                    masonry-placements: root.collection-masonry-placements;
+                    masonry-total-height: root.collection-masonry-total-height;
                     item-clicked(idx) => { root.open-collection-index(idx); }
+                    item-long-pressed(idx) => { root.open-collection-actions(idx); }
                     visible-range(t, first, last) => { root.request-visible-thumbs(t, first, last); }
+                    masonry-layout-requested(t, w, cw) => { root.masonry-layout-requested(t, w, cw); }
+                    masonry-viewport-changed(t, top, h) => { root.masonry-viewport-changed(t, top, h); }
                 }
             }
 
@@ -726,6 +1049,68 @@ export component AppWindow inherits Window {
                     title: @tr("CACHE & STORAGE");
 
                     Card {
+                        SettingHeader {
+                            title: @tr("Local Folder");
+                            subtitle: root.local-root-path != "" ? root.local-root-path : @tr("App internal storage");
+                        }
+
+                        HorizontalLayout {
+                            spacing: Metrics.spacing-sm;
+
+                            PillButton {
+                                horizontal-stretch: 1;
+                                ground: Ground.raised;
+                                text: @tr("Choose Folder");
+                                clicked => { root.pick-local-folder(); }
+                            }
+
+                            PillButton {
+                                ground: Ground.raised;
+                                text: @tr("Reset");
+                                clicked => { root.reset-local-folder(); }
+                            }
+                        }
+
+                        if !root.has-all-files-access: VerticalLayout {
+                            spacing: Metrics.spacing-xs;
+
+                            Divider {
+                                ground: Ground.raised;
+                            }
+
+                            HorizontalLayout {
+                                spacing: Metrics.spacing-md;
+
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    alignment: center;
+                                    spacing: Metrics.spacing-2xs;
+
+                                    Text {
+                                        text: @tr("Shared Storage Access");
+                                        font-size: Metrics.font-body;
+                                        font-weight: 600;
+                                        color: Colors.foreground;
+                                    }
+
+                                    Text {
+                                        text: @tr("Required to browse DCIM or Download folders.");
+                                        font-size: Metrics.font-caption;
+                                        color: Colors.on(Ground.raised).text-secondary;
+                                        wrap: word-wrap;
+                                    }
+                                }
+
+                                PillButton {
+                                    ground: Ground.raised;
+                                    text: @tr("Grant");
+                                    clicked => { root.request-storage-access(); }
+                                }
+                            }
+                        }
+                    }
+
+                    Card {
                         HorizontalLayout {
                             spacing: Metrics.spacing-md;
 
@@ -755,6 +1140,64 @@ export component AppWindow inherits Window {
                             }
                         }
                     }
+
+                    Card {
+                        HorizontalLayout {
+                            spacing: Metrics.spacing-md;
+
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: Metrics.spacing-2xs;
+
+                                Text {
+                                    text: @tr("Performance report");
+                                    font-size: Metrics.font-body;
+                                    font-weight: 600;
+                                    color: Colors.foreground;
+                                }
+
+                                Text {
+                                    text: root.perf-recording
+                                        ? @tr("Recording... scroll the list, then tap Stop.")
+                                        : (root.perf-has-data
+                                            ? @tr("Recorded (") + root.perf-summary + @tr("). Share or re-record.")
+                                            : @tr("Record UI timings, then share the report."));
+                                    font-size: Metrics.font-caption;
+                                    color: Colors.on(Ground.raised).text-secondary;
+                                    wrap: word-wrap;
+                                }
+                            }
+
+                            if root.perf-recording: PillButton {
+                                ground: Ground.raised;
+                                text: @tr("Stop");
+                                clicked => { root.perf-stop(); }
+                            }
+
+                            if !root.perf-recording && !root.perf-has-data: PillButton {
+                                ground: Ground.raised;
+                                text: @tr("Start");
+                                clicked => { root.perf-start(); }
+                            }
+
+                            if !root.perf-recording && root.perf-has-data: HorizontalLayout {
+                                spacing: Metrics.spacing-xs;
+
+                                PillButton {
+                                    ground: Ground.raised;
+                                    text: @tr("Share");
+                                    clicked => { root.perf-share(); }
+                                }
+
+                                PillButton {
+                                    ground: Ground.raised;
+                                    text: @tr("Record");
+                                    clicked => { root.perf-start(); }
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -777,20 +1220,70 @@ export component AppWindow inherits Window {
             }
         }
 
-        if root.active-tab == 0: Fab {
+        if root.active-tab == 0 && root.selection-count == 0: Fab {
             x: parent.width - self.width - Metrics.gutter;
             y: parent.height - Metrics.bottom-bar-height - root.base-inset-bottom - self.height - Metrics.gutter;
-            accessible-label: @tr("New File");
+            accessible-label: @tr("Create");
             clicked => {
-                root.new-file-draft = "";
-                root.new-file-open = true;
+                root.fab-menu-open = true;
             }
+        }
+
+        Snackbar {
+            x: Metrics.gutter;
+            width: min(parent.width - Metrics.gutter * 2, 360px * Metrics.ui-scale);
+            y: parent.height - Metrics.bottom-bar-height - root.base-inset-bottom - self.height - Metrics.spacing-sm - (root.active-tab == 0 ? Metrics.fab + Metrics.gutter : 0px);
+            message: root.status-message;
+            dismissed => { root.status-message = ""; }
+        }
+
+        if root.active-tab == 0 && root.selection-count > 0: SelectionBar {
+            x: (parent.width - self.width) / 2;
+            y: parent.height - Metrics.bottom-bar-height - root.base-inset-bottom - self.height - Metrics.gutter;
+            count: root.selection-count;
+            show-secondary-action: true;
+            secondary-action-icon: TablerIcons.folder-plus;
+            secondary-action-label: @tr("Collect");
+            select-all => { root.select-all-entries(); }
+            secondary-action-triggered => { root.collection-picker-open = true; }
+            action-triggered => { root.confirm-bulk-delete-open = true; }
+            clear => { root.clear-selection(); }
         }
     }
 
-    if root.preview-open: VerticalLayout {
+    if root.preview-open: SheetDragArea {
         width: 100%;
         height: 100%;
+        inset-top: root.inset-top;
+        enabled: root.zoom-scale <= 1.02;
+        drag-moved(dy) => {
+            root.preview-drag-y = dy;
+        }
+        drag-swiped(dy, vel) => {
+            if (dy > 100px || vel > 0.6) {
+                root.preview-drag-y = 0px;
+                if (root.preview-dirty && !root.preview-is-image) {
+                    root.confirm-discard-preview-open = true;
+                } else {
+                    root.close-preview();
+                }
+            } else {
+                root.preview-drag-y = 0px;
+            }
+        }
+        drag-cancelled => {
+            root.preview-drag-y = 0px;
+        }
+
+        VerticalLayout {
+            x: 0px;
+            y: root.preview-drag-y;
+            width: 100%;
+            height: 100%;
+            animate y {
+                duration: Metrics.anim-fast * 1ms;
+                easing: ease-out;
+            }
 
         TopBar {
             inset-top: root.inset-top;
@@ -798,7 +1291,13 @@ export component AppWindow inherits Window {
                 ground: Ground.surface;
                 icon: TablerIcons.arrow-left;
                 accessible-label: @tr("Back");
-                clicked => { root.close-preview(); }
+                clicked => {
+                    if (root.preview-dirty && !root.preview-is-image) {
+                        root.confirm-discard-preview-open = true;
+                    } else {
+                        root.close-preview();
+                    }
+                }
             }
 
             VerticalLayout {
@@ -807,7 +1306,7 @@ export component AppWindow inherits Window {
 
                 Text {
                     min-width: 0px;
-                    text: root.preview-title;
+                    text: root.preview-title + (root.preview-dirty && !root.preview-is-image ? " *" : "");
                     font-size: Metrics.font-subtitle;
                     font-weight: 600;
                     color: Colors.foreground;
@@ -834,6 +1333,7 @@ export component AppWindow inherits Window {
             if !root.preview-is-image: BubbleButton {
                 ground: Ground.surface;
                 icon: TablerIcons.device-floppy;
+                tint: root.preview-dirty ? Colors.primary : Colors.foreground;
                 accessible-label: @tr("Save");
                 clicked => { root.save-preview-text(root.preview-text); }
             }
@@ -842,12 +1342,127 @@ export component AppWindow inherits Window {
         if root.preview-is-image: Rectangle {
             vertical-stretch: 1;
             background: Colors.page-background;
+            clip: true;
 
-            Image {
+            ScaleRotateGestureHandler {
                 width: 100%;
                 height: 100%;
+                started => {
+                    root.zoom-base = root.zoom-scale;
+                }
+                updated => {
+                    root.zoom-scale = clamp(root.zoom-base * self.scale, 1.0, 5.0);
+                    if (root.zoom-scale <= 1.02) {
+                        root.zoom-scale = 1.0;
+                        root.pan-x = 0px;
+                        root.pan-y = 0px;
+                    }
+                }
+
+                SwipeGestureHandler {
+                    width: 100%;
+                    height: 100%;
+                    enabled: root.zoom-scale <= 1.02;
+                    handle-swipe-left: root.can-preview-next;
+                    handle-swipe-right: root.can-preview-prev;
+                    swiped => {
+                        if (self.current-position.x - self.pressed-position.x < -40px && root.can-preview-next) {
+                            root.preview-next();
+                        } else if (self.current-position.x - self.pressed-position.x > 40px && root.can-preview-prev) {
+                            root.preview-prev();
+                        }
+                    }
+
+                    TouchArea {
+                        width: 100%;
+                        height: 100%;
+                        pointer-event(ev) => {
+                            if (ev.kind == PointerEventKind.down) {
+                                root.pan-start-x = root.pan-x;
+                                root.pan-start-y = root.pan-y;
+                            }
+                        }
+                        moved => {
+                            if (self.pressed && root.zoom-scale > 1.02) {
+                                root.pan-x = clamp(
+                                    root.pan-start-x + (self.mouse-x - self.pressed-x),
+                                    -parent.width * (root.zoom-scale - 1.0) / 2,
+                                    parent.width * (root.zoom-scale - 1.0) / 2
+                                );
+                                root.pan-y = clamp(
+                                    root.pan-start-y + (self.mouse-y - self.pressed-y),
+                                    -parent.height * (root.zoom-scale - 1.0) / 2,
+                                    parent.height * (root.zoom-scale - 1.0) / 2
+                                );
+                            }
+                        }
+                        double-clicked => {
+                            if (root.zoom-scale > 1.05) {
+                                root.zoom-scale = 1.0;
+                                root.pan-x = 0px;
+                                root.pan-y = 0px;
+                            } else {
+                                root.zoom-scale = 2.5;
+                            }
+                        }
+                        scroll-event(ev) => {
+                            if (ev.delta-y != 0px) {
+                                root.zoom-scale = clamp(
+                                    root.zoom-scale + (ev.delta-y > 0px ? 0.25 : -0.25),
+                                    1.0,
+                                    5.0
+                                );
+                                if (root.zoom-scale <= 1.02) {
+                                    root.zoom-scale = 1.0;
+                                    root.pan-x = 0px;
+                                    root.pan-y = 0px;
+                                }
+                                return accept;
+                            }
+                            reject
+                        }
+                    }
+                }
+            }
+
+            Image {
+                width: parent.width * root.zoom-scale;
+                height: parent.height * root.zoom-scale;
+                x: (parent.width - self.width) / 2 + root.pan-x;
+                y: (parent.height - self.height) / 2 + root.pan-y;
                 source: root.preview-image;
                 image-fit: contain;
+            }
+
+            if root.zoom-scale > 1.05: BubbleChip {
+                x: parent.width - self.width - Metrics.gutter;
+                y: Metrics.spacing-sm;
+                ground: Ground.overlay;
+                text: round(root.zoom-scale * 10) / 10 + "x";
+                icon: TablerIcons.zoom-reset;
+                clicked => {
+                    root.zoom-scale = 1.0;
+                    root.pan-x = 0px;
+                    root.pan-y = 0px;
+                }
+            }
+
+            if root.can-preview-prev && root.zoom-scale <= 1.05: BubbleButton {
+                x: Metrics.spacing-sm;
+                y: (parent.height - self.height) / 2;
+                ground: Ground.overlay;
+                icon: TablerIcons.chevron-left;
+                accessible-label: @tr("Previous");
+                clicked => { root.preview-prev(); }
+            }
+
+            if root.can-preview-next && root.zoom-scale <= 1.05: BubbleButton {
+                x: parent.width - self.width - Metrics.spacing-sm;
+                y: (parent.height - self.height) / 2;
+                ground: Ground.overlay;
+                icon: TablerIcons.chevron-right;
+                accessible-label: @tr("Next");
+                clicked => { root.preview-next(); }
             }
         }
 
@@ -862,6 +1477,7 @@ export component AppWindow inherits Window {
                     vertical-stretch: 1;
                     text <=> root.preview-text;
                     font-size: Metrics.font-md;
+                    edited => { root.preview-dirty = true; }
                 }
             }
         }
@@ -889,6 +1505,57 @@ export component AppWindow inherits Window {
                 }
             }
         }
+        }
+    }
+
+    ActionSheet {
+        open: root.fab-menu-open;
+        inset-bottom: root.inset-bottom;
+        title: @tr("Create");
+        cancel => { root.fab-menu-open = false; }
+
+        ActionRow {
+            text: @tr("New Text File");
+            clicked => {
+                root.fab-menu-open = false;
+                root.new-file-draft = "";
+                root.new-file-open = true;
+            }
+        }
+
+        ActionRow {
+            text: @tr("New Folder");
+            clicked => {
+                root.fab-menu-open = false;
+                root.new-folder-draft = "";
+                root.new-folder-open = true;
+            }
+        }
+    }
+
+    TextInputDialog {
+        open: root.new-folder-open;
+        inset-bottom: root.inset-bottom;
+        title: @tr("New Folder");
+        text-draft <=> root.new-folder-draft;
+        save(name) => {
+            root.new-folder-open = false;
+            root.create-folder(name);
+        }
+        cancel => { root.new-folder-open = false; }
+    }
+
+    ConfirmDialog {
+        open: root.confirm-discard-preview-open;
+        inset-bottom: root.inset-bottom;
+        title: @tr("Discard unsaved changes?");
+        body: root.preview-title;
+        confirm-text: @tr("Discard");
+        confirm => {
+            root.confirm-discard-preview-open = false;
+            root.close-preview();
+        }
+        cancel => { root.confirm-discard-preview-open = false; }
     }
 
     TextInputDialog {
@@ -901,6 +1568,76 @@ export component AppWindow inherits Window {
             root.create-file(name);
         }
         cancel => { root.new-file-open = false; }
+    }
+
+    TextInputDialog {
+        open: root.new-collection-open;
+        inset-bottom: root.inset-bottom;
+        title: @tr("New Collection");
+        text-draft <=> root.new-collection-draft;
+        save(name) => {
+            root.new-collection-open = false;
+            root.create-collection(name);
+        }
+        cancel => { root.new-collection-open = false; }
+    }
+
+    ActionSheet {
+        open: root.collection-picker-open;
+        inset-bottom: root.inset-bottom;
+        title: @tr("Add to Collection");
+        cancel => { root.collection-picker-open = false; }
+
+        ActionRow {
+            text: @tr("Favorite (5★)");
+            clicked => {
+                root.collection-picker-open = false;
+                root.favorite-selected();
+            }
+        }
+
+        for tag in root.collection-tags: ActionRow {
+            text: tag;
+            clicked => {
+                root.collection-picker-open = false;
+                root.add-selected-to-collection(tag);
+            }
+        }
+
+        ActionRow {
+            text: @tr("+ New Collection");
+            tint: Colors.primary;
+            clicked => {
+                root.collection-picker-open = false;
+                root.new-collection-draft = "";
+                root.new-collection-open = true;
+            }
+        }
+    }
+
+    ActionSheet {
+        open: root.collection-item-sheet-open;
+        inset-bottom: root.inset-bottom;
+        title: root.collection-item-sheet-title;
+        cancel => { root.collection-item-sheet-open = false; }
+
+        if root.active-collection-tag != "": ActionRow {
+            text: @tr("Remove from Collection");
+            tint: Colors.danger;
+            clicked => {
+                root.collection-item-sheet-open = false;
+                root.remove-from-active-collection();
+            }
+        }
+
+        ActionRow {
+            text: @tr("Delete File");
+            tint: Colors.danger;
+            clicked => {
+                root.collection-item-sheet-open = false;
+                root.confirm-delete-open = true;
+            }
+        }
     }
 
     ActionSheet {
@@ -930,5 +1667,18 @@ export component AppWindow inherits Window {
             root.confirm-delete-entry();
         }
         cancel => { root.confirm-delete-open = false; }
+    }
+
+    ConfirmDialog {
+        open: root.confirm-bulk-delete-open;
+        inset-bottom: root.inset-bottom;
+        title: @tr("Delete selected files?");
+        body: @tr("{} selected items will be removed.", root.selection-count);
+        confirm-text: @tr("Delete");
+        confirm => {
+            root.confirm-bulk-delete-open = false;
+            root.confirm-delete-selected();
+        }
+        cancel => { root.confirm-bulk-delete-open = false; }
     }
 }

@@ -15,25 +15,22 @@ path = "src/main.rs"
 [dependencies]
 mumeum-collections = { workspace = true }
 mumeum-explorer = { workspace = true }
-mumeum-fs = { workspace = true }
 mumeum-index = { workspace = true }
 mumeum-preview = { workspace = true }
-mumeum-properties = { workspace = true }
-mumeum-selection = { workspace = true }
 
-#= Origiri
-origiri-android = { workspace = true, features = ["fonts", "haptic", "insets", "system-ui"] }
+# --- Origiri ---
+origiri = { workspace = true }
+origiri-android = { workspace = true, features = ["fonts", "haptic", "insets", "share", "splash", "storage-access", "system-ui"] }
+origiri-diag = { workspace = true, features = ["slint"] }
 origiri-icons = { workspace = true }
 origiri-mobile = { workspace = true }
 origiri-theme = { workspace = true }
-
-#= Tomet
+# --- Tomet ---
 tomet-auth = { workspace = true }
 tomet-auth-android = { workspace = true }
 tomet-remote = { workspace = true }
 tomet-remote-webdav = { workspace = true }
-
-#= Crates.io
+# --- Crates.io ---
 anyhow = { workspace = true }
 image = { workspace = true }
 serde = { workspace = true }
@@ -44,6 +41,7 @@ ureq = { workspace = true }
 slint = { workspace = true }
 
 [target.'cfg(target_os = "android")'.dependencies]
+jni = "0.22"
 slint = { version = "1.19", default-features = false, features = [
   "backend-android-activity-06",
   "compat-1-2",
